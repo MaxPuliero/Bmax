@@ -4,6 +4,11 @@
 
 These are the latest improvements in Bmax development. They are planned for the next public Windows package; check the download's release notes before expecting them in your installed version.
 
+## December 9, 2026 — Blender 5.3.1
+
+Bmax 5.3 now includes Blender 5.3.1 bug fixes. The local Windows build passed
+compatibility checks with Bmax 5.3.0 files.
+
 ## November 13, 2026 — Editable Smooth and Shift-friendly numeric fields
 
 Available in the verified local Bmax 5.2.3 and 5.3 builds; the public Windows package

@@ -1,6 +1,6 @@
 # Bmax — Blender for artists
 
-Bmax is a custom Blender 5.3.0 build with tools for sculpting, rigging, UV editing and everyday scene work.
+Bmax is a custom Blender 5.3.1 build with tools for sculpting, rigging, UV editing and everyday scene work.
 
 [**Download for Windows**](https://maxpuliero.gumroad.com/l/bmax) · [**Artist guide**](doc/bmax/manual/README.md) · [**What's new**](doc/bmax/manual/whats-new.md)
 
@@ -15,7 +15,7 @@ Bmax is a custom Blender 5.3.0 build with tools for sculpting, rigging, UV editi
 
 Browse the [artist guide](doc/bmax/manual/README.md) for practical instructions, images and feature limits.
 
-The Blender 5.3 build is compiled and verified locally on `codex/bmax-5.3`. The preserved 5.2.3 source is on `codex/bmax-5.2.3`; the public download has not been replaced with the 5.3 build. See [version separation and validation](doc/bmax/blender_5_3_sync.md).
+The Blender 5.3.1 build is compiled and verified locally on `codex/bmax-5.3`. The preserved 5.2.3 source is on `codex/bmax-5.2.3`; the public download has not been replaced with the 5.3 build. See [5.3.1 build verification](doc/bmax/BUILD_WINDOWS.md#blender-531-update-2026-12-09).
 
 ## Choose which modified images to save
 

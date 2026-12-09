@@ -1,5 +1,12 @@
 # Building Bmax on Windows
 
+## Blender 5.3.1 update (2026-12-09)
+
+Release INSTALL passed using the existing Windows toolchain. The source update
+uses Blender tag `v5.3.1` (`6dba84d904e6`). OpenGL, Vulkan, CUDA and OptiX
+render checks passed on the local build, which also included separate in-progress
+Sculpt and Weight Paint changes. The installed package includes the HIP kernels.
+
 **Source publication, November 14:** verified 5.2.4 integration: `07ba31a998015f79cb13eff22bd4d56bc57d1fae` on `codex/bmax-5.2.4`. GPU requirements and local runtime hashes are documented below. Desktop/public binary packages remain unchanged. Earlier uncommitted-status statements describe the pre-publication audit.
 
 ## CUDA, OptiX and HIP rebuild; 5.2.4 upgrade (2026-11-14)

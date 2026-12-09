@@ -1,10 +1,16 @@
 # Bmax feature inventory
 
+## Blender 5.3.1 update (2026-12-09)
+
+Bmax 5.3 now includes the fixes from Blender 5.3.1. Compatibility checks
+passed on Bmax 5.3.0 files, armatures and painted Multires data. See the
+[Windows build checks](BUILD_WINDOWS.md#blender-531-update-2026-12-09).
+
 **Source publication, November 14:** verified 5.2.4 integration: `07ba31a998015f79cb13eff22bd4d56bc57d1fae` on `codex/bmax-5.2.4`. GPU requirements and local runtime hashes are documented below. Desktop/public binary packages remain unchanged. Earlier uncommitted-status statements describe the pre-publication audit.
 
 ## Local GPU runtimes, November 14
 
-Current local runtime: **Bmax 5.3.0**, `D:\blender_build\Bmax5.3\bin\blender.exe`.
+November 14 local runtime: **Bmax 5.3.0**, `D:\blender_build\Bmax5.3\bin\blender.exe`.
 CUDA and OptiX detect the RTX 4070 Ti SUPER and pass real GPU-only renders;
 OptiX denoising also passes. Precompiled HIP kernels are included for
 19 AMD architectures. AMD hardware rendering remains untested.
