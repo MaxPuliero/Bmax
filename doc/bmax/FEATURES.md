@@ -1,10 +1,17 @@
 # Bmax feature inventory
 
+## Blender 5.2.5 LTS synchronization (2026-12-09)
+
+The 5.2 LTS source on `codex/bmax-5.2.5` incorporates the production delta
+from upstream `v5.2.4` to `v5.2.5`. The two shared Cycles files retain Bmax’s
+Instances Random patches alongside Blender’s fixes for geometry on Empties
+and HDRI color space. The local Release installation reports Bmax 5.2.5 LTS. See the [Windows build record](BUILD_WINDOWS.md#blender-525-lts-upgrade-2026-12-09).
+
 **Source publication, November 14:** the verified 5.2.4 integration is commit `e71eadef0c3bbd1669a5a95d845188ef21ff8873` on `codex/bmax-5.2.4`. GPU build requirements and the verified local runtimes are documented below. Source publication preserves the installed binary hashes and does not replace Desktop copies or public binary downloads. Earlier statements about uncommitted work describe the pre-publication audit.
 
-## Local GPU runtimes, November 14
+## Local GPU runtimes, November 14 (historical)
 
-Current local runtime: **Bmax 5.2.4 LTS**, `D:\blender_build\bmax5.2.3\bin\blender.exe`.
+Local runtime on November 14: **Bmax 5.2.4 LTS**, `D:\blender_build\bmax5.2.3\bin\blender.exe`.
 CUDA and OptiX detect the RTX 4070 Ti SUPER and pass real GPU-only renders;
 OptiX denoising also passes. Precompiled HIP kernels are included for
 18 AMD architectures. AMD hardware rendering remains untested.

@@ -1,10 +1,52 @@
 # Building Bmax on Windows
 
+## Blender 5.2.5 LTS upgrade (2026-12-09)
+
+The production delta from upstream `v5.2.4` to
+[`v5.2.5`](https://projects.blender.org/blender/blender/src/tag/v5.2.5)
+(`5f2fd03c4701bff02694e06c861d9a4658155710`) was applied to Bmax
+`07ba31a99801` on local branch `codex/bmax-5.2.5`. Of the 128 imported
+files, 126 match the official tag and the other two preserve the existing
+Bmax patches verbatim. Upstream test updates and fixtures were excluded.
+
+The Windows configuration below still applies. Cycles changes shared host and
+device structures, so rebuild the Release executable and its project
+references before INSTALL. Use the existing cache and GPU toolchains.
+
+```powershell
+$build = 'D:/blender_build/bmax5.2.3'
+$props = "/p:ForceImportBeforeCppTargets=$build/toolchains/bmax-hip-parallel.props"
+cmake --build $build --config Release --target blender --parallel 2 -- /t:Rebuild /p:CL_MPCount=2 $props
+if ($LASTEXITCODE -ne 0) { throw 'Release rebuild failed' }
+cmake --build $build --config Release --target INSTALL --parallel 2 -- /p:CL_MPCount=2 $props
+if ($LASTEXITCODE -ne 0) { throw 'Release INSTALL failed' }
+```
+
+Release INSTALL succeeded in the existing `D:\blender_build\bmax5.2.3`
+directory. The installed `bin\blender.exe` reports Bmax 5.2.5 LTS and
+matches the Release build output. SHA-256: `D40B571DE0DA4592A30995EBB7DD55D7767ED356A12DDB547C7B9C1D32BEB4CC`.
+The executable was built with the local changes applied to `07ba31a99801`
+and reports that base hash.
+
+All 8 CUDA, 9 OptiX and 18 HIP kernel files were regenerated and their
+installed SHA-256 hashes match the build outputs. Cycles smoke renders passed
+on CPU, CUDA and OptiX with OptiX denoising. HIP rendering needs AMD hardware.
+
+Bmax 5.2.5 opened a fixture written by Bmax 5.2.4 and preserved the 20 cm bone
+length at the scene’s unit scale, its radius and armature display settings,
+and the Instances Random property. A Manifold Boolean and registration of
+Save as Official passed.
+
+The first build failed at build metadata generation because MSBuild omitted
+empty values from the process’s injected Git configuration. The retry
+continued with the existing clean/rebuild outputs and ran INSTALL with
+`GIT_CONFIG_COUNT=0` and `GIT_ALLOW_PROTOCOL=file` scoped to the build process.
+
 **Source publication, November 14:** the verified 5.2.4 integration is commit `e71eadef0c3bbd1669a5a95d845188ef21ff8873` on `codex/bmax-5.2.4`. GPU build requirements and the verified local runtimes are documented below. Source publication preserves the installed binary hashes and does not replace Desktop copies or public binary downloads. Earlier statements about uncommitted work describe the pre-publication audit.
 
 ## CUDA, OptiX and HIP rebuild; 5.2.4 upgrade (2026-11-14)
 
-Both local Release INSTALL builds succeeded. Current runtimes are **Bmax 5.2.4 LTS**
+Both local Release INSTALL builds succeeded. The runtimes at the time were **Bmax 5.2.4 LTS**
 and **Bmax 5.3.0**. The November 13 commands below are historical: they explicitly
 omit GPU kernels and disable OptiX, causing NVIDIA/AMD device discovery to fail
 when no matching compiler is installed. Use the configuration in this section.

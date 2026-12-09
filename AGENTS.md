@@ -2,7 +2,7 @@
 
 ## Repository e documentazione
 
-- Questo checkout contiene il fork Bmax di Blender 5.2.4 LTS. Il branch di riferimento è `codex/bmax-5.2.4`; il remoto di pubblicazione è `origin` (`https://github.com/MaxPuliero/Bmax.git`). Le versioni 5.2.4 e 5.3 hanno checkout e build separati; `main` conserva la base storica. Non pubblicare modifiche nel repository originale di Blender.
+- Questo checkout contiene il fork Bmax di Blender 5.2.5 LTS. Il branch di riferimento è `codex/bmax-5.2.5`; il remoto di pubblicazione è `origin` (`https://github.com/MaxPuliero/Bmax.git`). Le versioni 5.2 LTS e 5.3 hanno checkout e build separati; `main` conserva la base storica. Non pubblicare modifiche nel repository originale di Blender.
 - Leggere `README.md`, `doc/bmax/FEATURES.md` e `doc/bmax/BUILD_WINDOWS.md` prima di modificare funzionalità o compilazione. L'inventario delle feature descrive lo stato implementato; `doc/armature_ui_plan.md` è un documento storico.
 - Aggiornare README e inventario quando cambia il comportamento per l'utente. Aggiornare la guida di build quando cambiano i comandi, i percorsi o le verifiche. Non presentare proposte come funzionalità implementate.
 - Il filtro delle linee di relazione è stato tolto dalle attività richieste: non reintrodurlo senza una nuova richiesta.
@@ -79,7 +79,7 @@
 
 ## Aggiornamento locale 5.2.4 (2026-11-14)
 
-- Il branch locale corrente è `codex/bmax-5.2.4`; `codex/bmax-5.2.3` conserva il precedente HEAD pubblicato. Il sorgente integra il delta ufficiale v5.2.3..v5.2.4 senza importare test o fixture.
+- Il branch 5.2.4 è `codex/bmax-5.2.4`; `codex/bmax-5.2.3` conserva il precedente HEAD pubblicato. Il sorgente integra il delta ufficiale v5.2.3..v5.2.4 senza importare test o fixture.
 - La directory di build `D:\blender_build\bmax5.2.3` conserva il nome storico ed è riconfigurata per compilare 5.2.4. Non spostare la cache CMake; verificare la versione dell’eseguibile.
 - CUDA 12.8.1, OptiX 9.0.0 e HIP 7.1.1 sono toolchain separate in `toolchains` sotto ciascuna build. Release INSTALL e render CUDA/OptiX sulla RTX 4070 Ti SUPER sono riusciti; i kernel HIP sono compilati e verificati nel pacchetto, senza test su hardware AMD. Consultare BUILD_WINDOWS.md per hash e limiti.
 
