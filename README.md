@@ -22,6 +22,14 @@ The Blender 5.3.1 build is compiled and verified locally on `codex/bmax-5.3`. Th
 
 See the [Outliner and Sculpt mask verification](doc/bmax/FEATURES.md#outliner-selection-and-visibility-and-sculpt-mask-extraction).
 
+## Recognize deform groups and zero weights
+
+Deform groups appear first in Object Data Properties. A bone icon marks a deform
+group with positive weights. A warning icon marks an empty group or a group
+whose weights are all zero, including deform groups.
+
+<img src="doc/bmax/media/vertex_group_status.png" alt="Vertex Groups list showing warning icons on spine_01 through spine_03 and bone icons on the weighted deform groups below" width="214">
+
 ## Choose which modified images to save
 
 With **Save Modified Images: Ask**, the project-save prompt lists modified images
