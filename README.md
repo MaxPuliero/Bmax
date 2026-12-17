@@ -6,6 +6,8 @@ Bmax is a custom Blender 5.3.1 build with tools for sculpting, rigging, UV editi
 
 ## Make room for your workflow
 
+- **Outliner:** distinguish selected objects from their collections and spot visibility, selection and view layer restrictions inside collapsed hierarchies.
+- **Sculpt masks:** extract or slice masks to new objects while keeping material assignments, flat or smooth shading and object scale.
 - **Sculpt and paint:** build adjustable Multires sculpt layers, paint color detail, control brush depth and blend symmetry. [Hold Shift to select and edit Smooth](doc/bmax/manual/sculpt.md#edit-smooth-while-holding-shift) before starting a stroke.
 - **Rig with clearer bones:** adjust bone width and axis size, keep selected controls readable and align bones to a master.
 - **Inspect UVs:** spot overlaps and flipped faces, outline shells and adjust the texture background independently.
@@ -16,6 +18,8 @@ Bmax is a custom Blender 5.3.1 build with tools for sculpting, rigging, UV editi
 Browse the [artist guide](doc/bmax/manual/README.md) for practical instructions, images and feature limits.
 
 The Blender 5.3.1 build is compiled and verified locally on `codex/bmax-5.3`. The preserved 5.2.3 source is on `codex/bmax-5.2.3`; the public download has not been replaced with the 5.3 build. See [5.3.1 build verification](doc/bmax/BUILD_WINDOWS.md#blender-531-update-2026-12-09).
+
+See the [Outliner and Sculpt mask verification](doc/bmax/FEATURES.md#outliner-selection-and-visibility-and-sculpt-mask-extraction).
 
 ## Choose which modified images to save
 

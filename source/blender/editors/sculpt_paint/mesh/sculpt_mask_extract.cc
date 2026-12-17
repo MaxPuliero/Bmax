@@ -15,13 +15,17 @@
 #include "BKE_customdata.hh"
 #include "BKE_editmesh.hh"
 #include "BKE_lib_id.hh"
+#include "BKE_material.hh"
 #include "BKE_mesh.hh"
 #include "BKE_modifier.hh"
+#include "BKE_object.hh"
 #include "BKE_object_types.hh"
 #include "BKE_paint.hh"
 #include "BKE_shrinkwrap.hh"
 
+#include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_string.hh"
 
 #include "BLT_translation.hh"
 
@@ -67,6 +71,7 @@ struct GeometryExtractParams {
 
   /* For extracting mask. */
   float mask_threshold;
+  bool keep_source_settings = false;
 
   /* Common parameters. */
   bool add_boundary_loop;
@@ -77,6 +82,51 @@ struct GeometryExtractParams {
 
 /* Function that tags in BMesh the faces that should be deleted in the extracted object. */
 using GeometryExtractTagMeshFunc = void(BMesh *, GeometryExtractParams *);
+
+/* Keep the extracted vertices in the source object's local space, even with scaled parents. */
+static void copy_extracted_object_settings(Main &bmain, Object &dst, Object &src)
+{
+  BKE_object_tfm_copy(&dst, &src);
+  dst.rotmode = src.rotmode;
+  dst.parent = src.parent;
+  dst.partype = src.partype;
+  STRNCPY(dst.parsubstr, src.parsubstr);
+  dst.par1 = src.par1;
+  dst.par2 = src.par2;
+  dst.par3 = src.par3;
+  copy_m4_m4(dst.parentinv, src.parentinv);
+
+  const Mesh &mesh = *id_cast<Mesh *>(src.data);
+  for (short i = 0; i < mesh.totcol; i++) {
+    BKE_object_material_assign_single_obdata(&bmain, &dst, mesh.mat[i], i + 1);
+    if (i < src.totcol && src.matbits && src.matbits[i]) {
+      BKE_object_material_assign(&bmain, &dst, src.mat[i], i + 1, BKE_MAT_ASSIGN_OBJECT);
+    }
+  }
+  dst.actcol = src.actcol;
+}
+
+/* On newly generated faces, use the material and shading of the first original neighbor. */
+static void copy_mask_boundary_face_style(BMesh &bm)
+{
+  BMFace *face;
+  BMIter iter;
+  BM_ITER_MESH (face, &iter, &bm, BM_FACES_OF_MESH) {
+    if (!BM_elem_flag_test(face, BM_ELEM_TAG)) {
+      continue;
+    }
+    BMLoop *loop;
+    BMIter loop_iter;
+    BM_ITER_ELEM (loop, &loop_iter, face, BM_LOOPS_OF_FACE) {
+      const BMLoop *neighbor = loop->radial_next;
+      if (neighbor != loop && !BM_elem_flag_test(neighbor->f, BM_ELEM_TAG)) {
+        face->mat_nr = neighbor->f->mat_nr;
+        BM_elem_flag_set(face, BM_ELEM_SMOOTH, BM_elem_flag_test(neighbor->f, BM_ELEM_SMOOTH));
+        break;
+      }
+    }
+  }
+}
 
 static wmOperatorStatus geometry_extract_apply(bContext *C,
                                                wmOperator *op,
@@ -118,15 +168,23 @@ static wmOperatorStatus geometry_extract_apply(bContext *C,
   BMVert *v;
   BMEdge *ed;
   BMIter iter;
-  BM_ITER_MESH (v, &iter, bm, BM_VERTS_OF_MESH) {
-    mul_v3_v3(v->co, ob->scale);
+  if (!params->keep_source_settings) {
+    BM_ITER_MESH (v, &iter, bm, BM_VERTS_OF_MESH) {
+      mul_v3_v3(v->co, ob->scale);
+    }
   }
 
   if (params->add_boundary_loop) {
     BM_ITER_MESH (ed, &iter, bm, BM_EDGES_OF_MESH) {
       BM_elem_flag_set(ed, BM_ELEM_TAG, BM_edge_is_boundary(ed));
     }
+    BM_mesh_elem_hflag_enable_all(bm, BM_FACE, BM_ELEM_TAG, false);
     EDBM_extrude_edges_indiv(bm, op, BM_ELEM_TAG, false);
+    BMFace *face;
+    BM_ITER_MESH (face, &iter, bm, BM_FACES_OF_MESH) {
+      BM_elem_flag_toggle(face, BM_ELEM_TAG);
+    }
+    copy_mask_boundary_face_style(*bm);
 
     for (int repeat = 0; repeat < params->num_smooth_iterations; repeat++) {
       BM_mesh_elem_hflag_disable_all(bm, BM_VERT | BM_EDGE | BM_FACE, BM_ELEM_TAG, false);
@@ -179,6 +237,14 @@ static wmOperatorStatus geometry_extract_apply(bContext *C,
   Object *new_ob = ed::object::add_type(
       C, OB_MESH, nullptr, ob->loc, ob->rot, false, local_view_bits);
   BKE_mesh_nomain_to_mesh(new_mesh, id_cast<Mesh *>(new_ob->data), new_ob);
+  if (params->keep_source_settings) {
+    copy_extracted_object_settings(*bmain, *new_ob, *ob);
+    DEG_relations_tag_update(bmain);
+    DEG_id_tag_update(&new_ob->id, ID_RECALC_TRANSFORM | ID_RECALC_GEOMETRY);
+    if (params->apply_shrinkwrap) {
+      CTX_data_ensure_evaluated_depsgraph(C);
+    }
+  }
 
   if (params->apply_shrinkwrap) {
     BKE_shrinkwrap_mesh_nearest_surface_deform(CTX_data_depsgraph_pointer(C), scene, new_ob, ob);
@@ -197,7 +263,7 @@ static wmOperatorStatus geometry_extract_apply(bContext *C,
   WM_event_add_notifier(C, NC_OBJECT | ND_MODIFIER, new_ob);
   BKE_mesh_batch_cache_dirty_tag(id_cast<Mesh *>(new_ob->data), BKE_MESH_BATCH_DIRTY_ALL);
   DEG_relations_tag_update(bmain);
-  DEG_id_tag_update(&new_ob->id, ID_RECALC_GEOMETRY);
+  DEG_id_tag_update(&new_ob->id, ID_RECALC_TRANSFORM | ID_RECALC_GEOMETRY);
   WM_event_add_notifier(C, NC_GEOM | ND_DATA, new_ob->data);
 
   return OPERATOR_FINISHED;
@@ -257,6 +323,7 @@ static wmOperatorStatus paint_mask_extract_exec(bContext *C, wmOperator *op)
   }
 
   GeometryExtractParams params;
+  params.keep_source_settings = true;
   params.mask_threshold = RNA_float_get(op->ptr, "mask_threshold");
   params.num_smooth_iterations = RNA_int_get(op->ptr, "smooth_iterations");
   params.add_boundary_loop = RNA_boolean_get(op->ptr, "add_boundary_loop");
@@ -376,7 +443,8 @@ void SCULPT_OT_face_set_extract(wmOperatorType *ot)
   geometry_extract_props(ot->srna);
 }
 
-static void slice_paint_mask(BMesh *bm, bool invert, bool fill_holes, float mask_threshold)
+static void slice_paint_mask(
+    BMesh *bm, bool invert, bool fill_holes, float mask_threshold, bool copy_face_style)
 {
   BMVert *v;
   BMFace *f;
@@ -414,6 +482,9 @@ static void slice_paint_mask(BMesh *bm, bool invert, bool fill_holes, float mask
 
   if (fill_holes) {
     BM_mesh_edgenet(bm, false, true);
+    if (copy_face_style) {
+      copy_mask_boundary_face_style(*bm);
+    }
     BM_mesh_normals_update(bm);
     BMO_op_callf(bm,
                  (BMO_FLAG_DEFAULTS & ~BMO_FLAG_RESPECT_HIDE),
@@ -464,7 +535,7 @@ static wmOperatorStatus paint_mask_slice_exec(bContext *C, wmOperator *op)
   mesh_to_bm_params.calc_face_normal = true;
   BM_mesh_bm_from_me(bm, new_mesh, &mesh_to_bm_params);
 
-  slice_paint_mask(bm, false, fill_holes, mask_threshold);
+  slice_paint_mask(bm, false, fill_holes, mask_threshold, create_new_object);
   BKE_id_free(&bmain, new_mesh);
   BMeshToMeshParams bm_to_mesh_params{};
   bm_to_mesh_params.calc_object_remap = false;
@@ -485,7 +556,7 @@ static wmOperatorStatus paint_mask_slice_exec(bContext *C, wmOperator *op)
 
     BM_mesh_bm_from_me(bm, new_ob_mesh, &mesh_to_bm_params);
 
-    slice_paint_mask(bm, true, fill_holes, mask_threshold);
+    slice_paint_mask(bm, true, fill_holes, mask_threshold, true);
     BKE_id_free(&bmain, new_ob_mesh);
     new_ob_mesh = BKE_mesh_from_bmesh_nomain(bm, &bm_to_mesh_params, mesh);
     BM_mesh_free(bm);
@@ -495,10 +566,11 @@ static wmOperatorStatus paint_mask_slice_exec(bContext *C, wmOperator *op)
 
     Mesh *new_mesh = id_cast<Mesh *>(new_ob->data);
     BKE_mesh_nomain_to_mesh(new_ob_mesh, new_mesh, new_ob);
+    copy_extracted_object_settings(bmain, *new_ob, ob);
     WM_event_add_notifier(C, NC_OBJECT | ND_MODIFIER, new_ob);
     BKE_mesh_batch_cache_dirty_tag(new_mesh, BKE_MESH_BATCH_DIRTY_ALL);
     DEG_relations_tag_update(&bmain);
-    DEG_id_tag_update(&new_ob->id, ID_RECALC_GEOMETRY);
+    DEG_id_tag_update(&new_ob->id, ID_RECALC_TRANSFORM | ID_RECALC_GEOMETRY);
     WM_event_add_notifier(C, NC_GEOM | ND_DATA, new_mesh);
   }
 

@@ -1,5 +1,30 @@
 # Bmax feature inventory
 
+## Outliner selection and visibility, and Sculpt mask extraction
+
+The Outliner uses a selection fill with RGB values 45% brighter than its
+containing collections, within the theme color range. The active selected object
+draws an outline around its highlight. The eye, monitor, render, and selection
+icons on a collection draw at 30% opacity when a contained object has the
+matching restriction. A nested collection with selection disabled also dims
+the selection icon on its parents. The exclusion checkbox dims when a nested
+collection is excluded from the current view layer. These indicators work with
+collapsed rows and linked data. The controls still toggle their own collection.
+
+Mask Extract and Mask Slice to New Object carry over material slots, including
+object-level overrides, and preserve the smooth or flat shading of original
+faces. Boundary and fill faces take their material and shading from an adjacent
+retained face. The new object keeps the source scale, rotation mode, delta
+transforms and parent, so vertices can stay in local space.
+
+The local Bmax 5.3.1 Release INSTALL passed. OpenGL and Vulkan screenshots
+confirmed the selection color, the outline on the active object, and per-column
+opacity on nested collections, including collapsed rows and linked objects.
+Selection and exclusion checks also switched between view layers to confirm
+that exclusion indicators follow the active view layer. Sculpt checks covered
+non-uniform and negative scale, a scaled parent, shrinkwrap, generated
+boundary and fill faces, mixed smooth and flat shading, and material overrides.
+
 ## Blender 5.3.1 update (2026-12-09)
 
 Bmax 5.3 now includes the fixes from Blender 5.3.1. Compatibility checks

@@ -1394,6 +1394,10 @@ static void widget_draw_icon(
     alpha *= widget_alpha_factor(&state);
   }
 
+  if (but->drawflag & BUT_ICON_DIMMED) {
+    alpha *= 0.3f;
+  }
+
   /* Dim the icon as its space is reduced to zero. */
   if (height > (rect->xmax - rect->xmin)) {
     alpha *= std::max(float(rect->xmax - rect->xmin) / height, 0.0f);
