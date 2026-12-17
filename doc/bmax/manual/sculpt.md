@@ -118,6 +118,18 @@ Box/Lasso/Polyline/Line Face Set gestures have **Cut Geometry** on by default. T
 
 <img src="../media/face_set_cut_geometry.gif" alt="Face Set Cut Geometry demonstration showing edges inserted along the selection gesture" width="720">
 
+## Extract or slice a mask
+
+In mesh Sculpt Mode, paint a mask and open the **Mask** menu. Use **Mask Extract**
+to create a mesh from the masked surface, or **Mask Slice to New Object** to
+separate it from the source mesh.
+
+Both operations preserve the source scale, material slots and object material
+overrides, and each retained face's flat or smooth shading. New border or fill
+faces take their material and shading from an adjacent retained face. The new
+object keeps the source's parent and transform settings, including non-uniform
+or negative scale.
+
 ## Shape mask borders
 
 Choose **Bevel Mask**, directly below Smooth Mask, to shape a mask transition. Adjust Radius and the falloff profile, or use a Custom curve.

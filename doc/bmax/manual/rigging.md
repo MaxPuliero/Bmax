@@ -31,6 +31,37 @@ In armature Edit Mode, select the bones to align and make the reference bone act
 
 The selected bones align to the active bone. Open **Adjust Last Operation** or press **F9** to choose which X/Y/Z orientation components to match. Bone lengths are preserved; connected chains adjust to stay joined.
 
+## Work with vertex groups
+
+Open **Properties > Object Data > Vertex Groups** on a mesh. Deform groups
+appear first, followed by regular groups. Filtering and sorting preserve the
+two blocks and the stored vertex group order.
+
+A bone icon identifies a group bound to a bone with **Deform** enabled. A
+warning icon appears in the same column when a group is empty or all its
+weights are zero. This applies to both deform and regular groups.
+
+<img src="../media/vertex_group_status.png" alt="Vertex Groups list showing warning icons for groups with zero weights and bone icons for weighted deform groups" width="214">
+
+In **Weight Paint**, list selection selects the matching deform bones. A group
+without a selectable matching deform bone can still be made active for editing
+its weights. In **Edit Mode**, list selection selects the groups' visible
+vertices. When you remove a group from the selection, vertices shared with a
+group that remains selected stay selected.
+
+| Click | Selection |
+| --- | --- |
+| Click | Replace the selection. |
+| Shift-click | Select a range in the displayed order. |
+| Ctrl-click | Add or activate a group. Ctrl-click the active selected group to remove it. |
+| Ctrl+Shift-click | Add a range. |
+| Alt-click | Remove a group. |
+| Alt+Shift-click | Remove a range. |
+
+The active selected row has a brighter highlight and an outline. **Invert**
+inverts the weights of the selected unlocked groups and follows the usual
+vertex selection and paint-mask rules.
+
 ## More convenient starting defaults
 
 New armatures and Add Bone start at **20 cm**, with scene units taken into account. New armatures use Octahedral display with **In Front** and **Wire** enabled. Add Bone also enables In Front/Wire on an existing armature.

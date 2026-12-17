@@ -4,6 +4,12 @@
 
 These are the latest improvements in Bmax development. They are planned for the next public Windows package; check the download's release notes before expecting them in your installed version.
 
+## December 17, 2026 — Outliner, Sculpt masks and vertex groups
+
+- The Outliner distinguishes selected objects from their collections and dims collection restriction icons when a restriction applies inside. [Outliner indicators](interface.md#read-selections-more-easily)
+- Mask Extract and Mask Slice to New Object carry over material assignments, face shading and object scale. [Sculpt mask tools](sculpt.md#extract-or-slice-a-mask)
+- Vertex Groups supports range selection, weight inversion, deform-first grouping and icons for deform bones and zero-weight groups. [Vertex group controls](rigging.md#work-with-vertex-groups)
+
 ## December 9, 2026 — Blender 5.3.1
 
 Bmax 5.3 now includes Blender 5.3.1 bug fixes. The local Windows build passed
