@@ -17,6 +17,7 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "DNA_ID.h"
 #include "DNA_brush_types.h"
 #include "DNA_curveprofile_types.h"
 #include "DNA_scene_types.h"
@@ -41,6 +42,7 @@
 #include "BKE_colorband.hh"
 #include "BKE_colortools.hh"
 #include "BKE_context.hh"
+#include "BKE_deform.hh"
 #include "BKE_curveprofile.h"
 #include "BKE_global.hh"
 #include "BKE_main.hh"
@@ -60,6 +62,7 @@
 #include "IMB_colormanagement.hh"
 
 #include "ED_numinput.hh"
+#include "ED_object_vgroup.hh"
 #include "ED_screen.hh"
 #include "ED_undo.hh"
 
@@ -426,6 +429,7 @@ struct HandleButtonData {
   bool applied_interactive = false;
   /* Button is being applied through an extra icon. */
   bool apply_through_extra_icon = false;
+  wmEventModifierFlag list_select_modifiers = {};
   bool changed_cursor = false;
   bool changed_wokspace_status = false;
   wmTimer *flashtimer = nullptr;
@@ -1321,9 +1325,75 @@ static void apply_but_TOG(bContext *C, Button *but, HandleButtonData *data)
   data->applied = true;
 }
 
+static bool select_vertex_group_list_item(bContext *C,
+                                          const Button &but,
+                                          const uiList &list,
+                                          const int index,
+                                          const wmEventModifierFlag modifiers)
+{
+  if (!list.type || !STREQ(list.type->idname, "MESH_UL_vgroups") || !but.rnapoin.owner_id ||
+      GS(but.rnapoin.owner_id->name) != ID_OB)
+  {
+    return false;
+  }
+
+  auto *ob = reinterpret_cast<Object *>(but.rnapoin.owner_id);
+  if (!ed::object::vgroup_list_supports_selection(C, ob)) {
+    return false;
+  }
+
+  using ed::object::VGroupListSelectOp;
+  const bool ctrl = modifiers & KM_CTRL;
+  const bool shift = modifiers & KM_SHIFT;
+  const bool alt = modifiers & KM_ALT;
+  VGroupListSelectOp operation = VGroupListSelectOp::Replace;
+  if (alt) {
+    operation = VGroupListSelectOp::Subtract;
+  }
+  else if (ctrl) {
+    operation = shift ? VGroupListSelectOp::Extend : VGroupListSelectOp::Toggle;
+  }
+
+  Span<int> indices = {&index, 1};
+  Array<int> visible_order;
+  const int active = BKE_object_defgroup_active_index_get(ob) - 1;
+  const uiListDyn *dyn_data = list.dyn_data;
+  if (shift && active != index && dyn_data && dyn_data->items_shown > 0) {
+    visible_order.reinitialize(dyn_data->items_shown);
+    int order = 0;
+    for (int i = 0; i < dyn_data->items_len; i++) {
+      if (uilist_item_index_is_filtered_visible(&list, i)) {
+        const int position = dyn_data->items_filter_neworder ? dyn_data->items_filter_neworder[order] :
+                                                              order;
+        visible_order[position] = i;
+        order++;
+      }
+    }
+    const auto first = std::find(visible_order.begin(), visible_order.end(), active);
+    const auto last = std::find(visible_order.begin(), visible_order.end(), index);
+    if (first != visible_order.end() && last != visible_order.end()) {
+      const auto start = std::min(first, last);
+      indices = {start, std::max(first, last) - start + 1};
+    }
+  }
+
+  ed::object::vgroup_list_select(C, *ob, indices, index, operation);
+  return true;
+}
+
 static void apply_but_ROW(bContext *C, Block *block, Button *but, HandleButtonData *data)
 {
-  button_value_set(but, but->hardmax);
+  bool handled = false;
+  if (but->type == ButtonType::ListRow && but->custom_data) {
+    handled = select_vertex_group_list_item(C,
+                                             *but,
+                                             *static_cast<uiList *>(but->custom_data),
+                                             int(but->hardmax),
+                                             data->list_select_modifiers);
+  }
+  if (!handled) {
+    button_value_set(but, but->hardmax);
+  }
 
   apply_but_func(C, but);
 
@@ -7094,11 +7164,16 @@ static int do_but_GRIP(
 static int do_but_LISTROW(bContext *C, Button *but, HandleButtonData *data, const wmEvent *event)
 {
   if (data->state == BUTTON_STATE_HIGHLIGHT) {
+    if (but->custom_data && ELEM(event->type, LEFTMOUSE, EVT_PADENTER, EVT_RETKEY) &&
+        event->val == KM_PRESS)
+    {
+      data->list_select_modifiers = event->modifier;
+    }
     /* hack to pass on ctrl+click and double click to overlapping text
      * editing field for editing list item names
      */
     if ((ELEM(event->type, LEFTMOUSE, EVT_PADENTER, EVT_RETKEY) && (event->val == KM_PRESS) &&
-         (event->modifier & KM_CTRL)) ||
+         (event->modifier & KM_CTRL) && !but->custom_data) ||
         (event->type == LEFTMOUSE && event->val == KM_DBL_CLICK))
     {
       Button *labelbut = but_list_row_text_activate(
@@ -10944,7 +11019,9 @@ static int handle_uilist_event(bContext *C, const wmEvent *event, ARegion *regio
       CLAMP(value, min, max);
 
       if (value != value_orig) {
-        RNA_property_int_set(&listbox->rnapoin, listbox->rnaprop, value);
+        if (!select_vertex_group_list_item(C, *listbox, *ui_list, value, wmEventModifierFlag{})) {
+          RNA_property_int_set(&listbox->rnapoin, listbox->rnaprop, value);
+        }
         RNA_property_update(C, &listbox->rnapoin, listbox->rnaprop);
 
         Button *but = button_first(listbox->block);

@@ -1,5 +1,38 @@
 # Bmax feature inventory
 
+## Vertex group categories and weight warnings
+
+Object Data Properties displays deform groups first, followed by regular groups
+in a separate block. Filtering, sorting, and reverse sort preserve the two blocks
+without changing the mesh's stored group order. Groups bound to a deforming bone
+show a bone icon beside the usual vertex group icon. A warning takes that
+position if the group is empty or has no positive weights. The status follows
+live mesh edits and stays available when armature deformation is temporarily
+disabled in Weight Paint. Local OpenGL and Vulkan checks covered empty groups,
+explicit zero weights, live Edit Mode changes, name filtering, and range
+selection after reversing the sort order.
+
+## Vertex group selection and weight inversion
+
+In mesh Weight Paint or Edit Mode, click a vertex group in Properties > Object
+Data to replace the selection. Shift selects a range in the displayed list,
+Ctrl adds or activates a group and toggles an already-active group, and
+Ctrl+Shift adds a range. Alt removes a group and Alt+Shift removes a range.
+The active group has an outlined highlight and the other selected groups use
+a darker highlight.
+
+In Weight Paint the list selects the corresponding deform bones. Groups
+without a selectable, same-name deform bone can still be made active for
+weight editing. In Edit Mode it selects the visible vertices in the groups.
+Vertices shared with another selected group remain selected when a group is
+removed from the selection.
+
+Invert in the panel uses the existing weight inversion operator on the
+selected unlocked groups. It respects the normal vertex selection and paint
+mask rules. Native list tests passed on OpenGL and Vulkan for replacement,
+modifier clicks, overlapping vertex memberships, deform bones, and inverted
+weights in both modes.
+
 ## Outliner selection and visibility, and Sculpt mask extraction
 
 The Outliner uses a selection fill with RGB values 45% brighter than its

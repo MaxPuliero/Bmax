@@ -254,20 +254,23 @@ class DATA_PT_vertex_groups(MeshButtonsPanel, Panel):
             col.operator("object.vertex_group_move", icon='TRIA_UP', text="").direction = 'UP'
             col.operator("object.vertex_group_move", icon='TRIA_DOWN', text="").direction = 'DOWN'
 
-        if (
-                ob.vertex_groups and
-                (ob.mode == 'EDIT' or
-                 (ob.mode == 'WEIGHT_PAINT' and ob.type == 'MESH' and ob.data.use_paint_mask_vertex))
-        ):
+        list_selection = ob.type == 'MESH' and ob.mode in {'EDIT', 'WEIGHT_PAINT'}
+        can_assign = ob.mode == 'EDIT' or (
+            ob.mode == 'WEIGHT_PAINT' and ob.type == 'MESH' and ob.data.use_paint_mask_vertex
+        )
+        if ob.vertex_groups and can_assign:
             row = layout.row()
 
             sub = row.row(align=True)
             sub.operator("object.vertex_group_assign", text="Assign")
             sub.operator("object.vertex_group_remove_from", text="Remove")
 
-            sub = row.row(align=True)
-            sub.operator("object.vertex_group_select", text="Select")
-            sub.operator("object.vertex_group_deselect", text="Deselect")
+            if list_selection:
+                row.operator("object.vertex_group_invert", text="Invert").use_list_selection = True
+            else:
+                sub = row.row(align=True)
+                sub.operator("object.vertex_group_select", text="Select")
+                sub.operator("object.vertex_group_deselect", text="Deselect")
 
             col = layout.column(align=True)
             col.separator()
@@ -275,6 +278,8 @@ class DATA_PT_vertex_groups(MeshButtonsPanel, Panel):
             col.use_property_decorate = False
             col.prop(context.tool_settings, "vertex_group_weight", text="Weight")
             col.prop(context.tool_settings, "use_auto_normalize", text="Auto Normalize")
+        elif ob.vertex_groups and list_selection:
+            layout.operator("object.vertex_group_invert", text="Invert").use_list_selection = True
 
         draw_attribute_warnings(context, layout, None)
 

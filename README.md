@@ -7,6 +7,7 @@ Bmax is a custom Blender 5.3.1 build with tools for sculpting, rigging, UV editi
 ## Make room for your workflow
 
 - **Outliner:** distinguish selected objects from their collections and spot visibility, selection and view layer restrictions inside collapsed hierarchies.
+- **Vertex Groups:** find deform groups first in Object Data Properties, spot empty or zero-weight groups, and select multiple groups and invert their weights in Weight Paint and Edit Mode. [Vertex group controls](doc/bmax/FEATURES.md#vertex-group-selection-and-weight-inversion)
 - **Sculpt masks:** extract or slice masks to new objects while keeping material assignments, flat or smooth shading and object scale.
 - **Sculpt and paint:** build adjustable Multires sculpt layers, paint color detail, control brush depth and blend symmetry. [Hold Shift to select and edit Smooth](doc/bmax/manual/sculpt.md#edit-smooth-while-holding-shift) before starting a stroke.
 - **Rig with clearer bones:** adjust bone width and axis size, keep selected controls readable and align bones to a master.

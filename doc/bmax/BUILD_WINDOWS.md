@@ -1,5 +1,12 @@
 # Building Bmax on Windows
 
+## Bmax 5.3.1 Vertex Groups build (2026-12-17)
+
+The running standard executable was in use, so the verified Release runtime
+was installed separately at `D:/blender_build/Bmax5.3-vgroups/bin/blender.exe`.
+Install from the existing Release build with
+`cmake --install D:/blender_build/Bmax5.3 --config Release --prefix D:/blender_build/Bmax5.3-vgroups/bin`.
+
 ## Blender 5.3.1 update (2026-12-09)
 
 Release INSTALL passed using the existing Windows toolchain. The source update

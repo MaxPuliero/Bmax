@@ -5151,6 +5151,25 @@ static void widget_list_itembut(Button *but,
   WidgetBase wtb;
   widget_init(&wtb);
 
+  if (but->type == ButtonType::ListRow && but->custom_data) {
+    is_selected = (but->flag & UI_SELECT_DRAW) != 0;
+    const bool active = is_selected && (but->flag & UI_SELECT);
+    wtb.draw_outline = active;
+    if (is_selected) {
+      theme::get_color_type_4ubv(active ? TH_SELECT_ACTIVE : TH_SELECT_HIGHLIGHT,
+                                SPACE_OUTLINER,
+                                wcol->inner);
+      wcol->inner[3] = 255;
+      for (int i = 0; i < 3; i++) {
+        wcol->outline[i] = std::min(255, int(wcol->inner[i]) + 40);
+      }
+      wcol->outline[3] = 255;
+    }
+    else {
+      wcol->inner[3] = 0;
+    }
+  }
+
   const float rad = widget_radius_from_zoom(zoom, wcol);
   round_box_edges(&wtb, CNR_ALL, &draw_rect, rad);
 

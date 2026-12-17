@@ -10,6 +10,8 @@
 
 #include <optional>
 
+#include "BLI_span.hh"
+
 namespace blender {
 
 struct EnumPropertyItem;
@@ -27,6 +29,25 @@ struct bDeformGroup;
 #define WEIGHT_SUBTRACT 3
 
 namespace ed::object {
+
+struct VGroupListStatus {
+  bool deform = false;
+  bool has_weight = false;
+};
+
+/** Index-aligned status for the source groups, including live edit-mode weights. */
+void vgroup_list_status_get(const Object &ob, MutableSpan<VGroupListStatus> status);
+
+enum class VGroupListSelectOp { Replace, Extend, Toggle, Subtract };
+
+bool vgroup_list_supports_selection(const bContext *C, const Object *ob);
+/** Return one selection flag per group in mesh data order. */
+void vgroup_list_selection_get(const bContext *C, Object &ob, MutableSpan<bool> selected);
+void vgroup_list_select(bContext *C,
+                        Object &ob,
+                        Span<int> indices,
+                        int clicked_index,
+                        VGroupListSelectOp operation);
 
 bool vgroup_sync_from_pose(Object *ob);
 void vgroup_select_by_name(Object *ob, const char *name);
