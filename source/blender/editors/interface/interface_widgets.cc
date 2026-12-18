@@ -4901,13 +4901,13 @@ static void widget_list_itembut(Button *but,
 
   if (but->type == ButtonType::ListRow && but->custom_data) {
     is_selected = (but->flag & UI_SELECT_DRAW) != 0;
-    const bool active = is_selected && (but->flag & UI_SELECT);
+    const bool active = (but->flag & UI_SELECT) != 0;
     wtb.draw_outline = active;
-    if (is_selected) {
+    if (is_selected || active) {
       theme::get_color_type_4ubv(active ? TH_SELECT_ACTIVE : TH_SELECT_HIGHLIGHT,
                                 SPACE_OUTLINER,
                                 wcol->inner);
-      wcol->inner[3] = 255;
+      wcol->inner[3] = is_selected ? 255 : 0;
       for (int i = 0; i < 3; i++) {
         wcol->outline[i] = std::min(255, int(wcol->inner[i]) + 40);
       }

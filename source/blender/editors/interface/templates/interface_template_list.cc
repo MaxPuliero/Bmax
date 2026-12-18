@@ -6,6 +6,7 @@
  * \ingroup edinterface
  */
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 
@@ -22,6 +23,7 @@
 #include "BLI_utildefines.h"
 #include "BLI_vector.hh"
 
+#include "BKE_context.hh"
 #include "BKE_deform.hh"
 #include "BKE_screen.hh"
 
@@ -737,6 +739,73 @@ static uiList *uilist_ensure(const bContext *C,
   return ui_list;
 }
 
+static void select_vertex_group_list_item(bContext *C,
+                                          Object &ob,
+                                          const uiList &list,
+                                          const int index)
+{
+  if (!ed::object::vgroup_list_supports_selection(C, &ob)) {
+    return;
+  }
+
+  const wmWindow *win = CTX_wm_window(C);
+  const wmEventModifierFlag modifiers = win->runtime->eventstate->modifier;
+  using ed::object::VGroupListSelectOp;
+  const bool ctrl = modifiers & KM_CTRL;
+  const bool shift = modifiers & KM_SHIFT;
+  const bool alt = modifiers & KM_ALT;
+  VGroupListSelectOp operation = VGroupListSelectOp::Replace;
+  if (alt) {
+    operation = VGroupListSelectOp::Subtract;
+  }
+  else if (ctrl) {
+    operation = shift ? VGroupListSelectOp::Extend : VGroupListSelectOp::Toggle;
+  }
+
+  Span<int> indices = {&index, 1};
+  Array<int> visible_order;
+  const int active = BKE_object_defgroup_active_index_get(&ob) - 1;
+  const uiListDyn *dyn_data = list.dyn_data;
+  if (shift && active != index && dyn_data && dyn_data->items_shown > 0) {
+    visible_order.reinitialize(dyn_data->items_shown);
+    int order = 0;
+    for (int i = 0; i < dyn_data->items_len; i++) {
+      if (uilist_item_index_is_filtered_visible(&list, i)) {
+        const int position = dyn_data->items_filter_neworder ? dyn_data->items_filter_neworder[order] :
+                                                              order;
+        visible_order[position] = i;
+        order++;
+      }
+    }
+    const auto first = std::find(visible_order.begin(), visible_order.end(), active);
+    const auto last = std::find(visible_order.begin(), visible_order.end(), index);
+    if (first != visible_order.end() && last != visible_order.end()) {
+      const auto start = std::min(first, last);
+      indices = {start, std::max(first, last) - start + 1};
+    }
+  }
+
+  ed::object::vgroup_list_select(C, ob, indices, index, operation);
+}
+
+static int template_uilist_item_icon(const bContext *C,
+                                     PointerRNA *itemptr,
+                                     const int rnaicon,
+                                     const TemplateListItems &items,
+                                     const int index)
+{
+  if (items.vertex_group_status.index_range().contains(index)) {
+    const ed::object::VGroupListStatus &status = items.vertex_group_status[index];
+    if (!status.has_weight) {
+      return ICON_STATUS_WARNING;
+    }
+    return status.deform ? ICON_BONE_DATA : ICON_GROUP_VERTEX;
+  }
+
+  const int icon = icon_from_rnaptr(C, itemptr, rnaicon, false);
+  return icon == ICON_DOT ? ICON_NONE : icon;
+}
+
 static void template_uilist_layout_draw(const bContext *C,
                                         uiList *ui_list,
                                         Layout &layout,
@@ -779,7 +848,7 @@ static void template_uilist_layout_draw(const bContext *C,
       if (ed::object::vgroup_list_supports_selection(C, items->vertex_group_object)) {
         vertex_group_object = items->vertex_group_object;
         selected_groups.reinitialize(items->vertex_group_status.size());
-        ed::object::vgroup_list_selection_get(C, *vertex_group_object, selected_groups);
+        ed::object::vgroup_list_selection_get(C, *vertex_group_object, selected_groups, false);
       }
 
       int i = 0;
@@ -819,6 +888,7 @@ static void template_uilist_layout_draw(const bContext *C,
                                           TIP_("Select List Item"));
 
           if (vertex_group_object && selected_groups.index_range().contains(org_i)) {
+            but->tip = TIP_("Activate Vertex Group (Double click to rename)");
             but->custom_data = ui_list;
             if (selected_groups[org_i]) {
               button_flag_enable(but, UI_SELECT_DRAW);
@@ -835,19 +905,23 @@ static void template_uilist_layout_draw(const bContext *C,
 
           uiLayoutListItemAddPadding(&item_row);
 
-          if (items->vertex_group_status.index_range().contains(org_i)) {
-            const ed::object::VGroupListStatus &status = items->vertex_group_status[org_i];
-            const int status_icon = !status.has_weight ? ICON_STATUS_WARNING :
-                                    status.deform     ? ICON_BONE_DATA :
-                                                        ICON_BLANK1;
-            item_row.label("", status_icon);
+          if (vertex_group_object) {
+            PointerRNA active_dataptr = input_data->active_dataptr;
+            PropertyRNA *activeprop = input_data->activeprop;
+            Button *select_but = item_row.button(
+                "",
+                ICON_RESTRICT_SELECT_OFF,
+                [vertex_group_object, ui_list, org_i, active_dataptr, activeprop](bContext &C) mutable {
+                  select_vertex_group_list_item(&C, *vertex_group_object, *ui_list, org_i);
+                  RNA_property_update(&C, &active_dataptr, activeprop);
+                },
+                TIP_("Select Group Vertices or Bones (Shift: Range, Ctrl: Add, Alt: Remove)"));
+            select_but->emboss = EmbossType::None;
+            button_flag_enable(select_but, BUT_UNDO);
           }
 
           sub = &item_row.row(false);
-          icon = icon_from_rnaptr(C, itemptr, rnaicon, false);
-          if (icon == ICON_DOT) {
-            icon = ICON_NONE;
-          }
+          icon = template_uilist_item_icon(C, itemptr, rnaicon, *items, org_i);
           layout_data->draw_item(ui_list,
                                  C,
                                  *sub,
@@ -906,10 +980,7 @@ static void template_uilist_layout_draw(const bContext *C,
         PointerRNA *itemptr = &items->item_vec[items->active_item_idx].item;
         const int org_i = items->item_vec[items->active_item_idx].org_idx;
 
-        icon = icon_from_rnaptr(C, itemptr, rnaicon, false);
-        if (icon == ICON_DOT) {
-          icon = ICON_NONE;
-        }
+        icon = template_uilist_item_icon(C, itemptr, rnaicon, *items, org_i);
         layout_data->draw_item(ui_list,
                                C,
                                *row,

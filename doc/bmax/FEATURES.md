@@ -9,8 +9,8 @@ The production delta from upstream v5.2.5 to v5.2.6 was applied on the local bra
 Object Data Properties displays deform groups first, followed by regular groups
 in a separate block. Filtering, sorting, and reverse sort preserve the two blocks
 without changing the mesh's stored group order. Groups bound to a deforming bone
-show a bone icon beside the usual vertex group icon. A warning takes that
-position if the group is empty or has no positive weights. The status follows
+use the bone icon, and regular groups use the vertex group icon. A warning
+replaces either icon if the group is empty or has no positive weights. The status follows
 live mesh edits and stays available when armature deformation is temporarily
 disabled in Weight Paint. The original 5.3 OpenGL and Vulkan checks covered empty groups,
 explicit zero weights, live Edit Mode changes, name filtering, and range
@@ -18,14 +18,21 @@ selection after reversing the sort order.
 
 ## Vertex group selection and weight inversion
 
-In mesh Weight Paint or Edit Mode, click a vertex group in Properties > Object
-Data to replace the selection. Shift selects a range in the displayed list,
-Ctrl adds or activates a group and toggles an already-active group, and
-Ctrl+Shift adds a range. Alt removes a group and Alt+Shift removes a range.
-The active group has an outlined highlight and the other selected groups use
-a darker highlight.
+In mesh Weight Paint or Edit Mode, click a vertex group name in Properties >
+Object Data to activate it while preserving the viewport selection. Use Assign
+or Remove with the current vertex selection. Double-click the name to rename
+the group. Click the selection icon at the left of a row to replace the
+selection. On this icon, Shift selects a range in the displayed list, Ctrl
+adds or activates a group and toggles an already-active selected group,
+Ctrl+Shift adds a range, and Alt removes a group or Alt+Shift removes a range.
+The active group has an outline and selected groups have a filled highlight.
+Native Edit Mode UI checks on both current builds verified activation, adding
+a selected vertex with Assign, range and modifier clicks, and renaming without
+changing the mesh selection. The compact icons were checked visually on weighted
+deform and regular groups, an empty deform group, and a regular group with zero
+weight.
 
-In Weight Paint the list selects the corresponding deform bones. Groups
+In Weight Paint the selection icon selects the corresponding deform bones. Groups
 without a selectable, same-name deform bone can still be made active for
 weight editing. In Edit Mode it selects the visible vertices in the groups.
 Vertices shared with another selected group remain selected when a group is

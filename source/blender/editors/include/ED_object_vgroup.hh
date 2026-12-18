@@ -42,7 +42,10 @@ enum class VGroupListSelectOp { Replace, Extend, Toggle, Subtract };
 
 bool vgroup_list_supports_selection(const bContext *C, const Object *ob);
 /** Return one selection flag per group in mesh data order. */
-void vgroup_list_selection_get(const bContext *C, Object &ob, MutableSpan<bool> selected);
+void vgroup_list_selection_get(const bContext *C,
+                               Object &ob,
+                               MutableSpan<bool> selected,
+                               bool fallback_to_active = true);
 void vgroup_list_select(bContext *C,
                         Object &ob,
                         Span<int> indices,

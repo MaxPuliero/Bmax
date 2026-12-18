@@ -7,7 +7,7 @@ Bmax is a custom Blender 5.2.6 LTS build with tools for sculpting, rigging, UV e
 ## Make room for your workflow
 
 - **Outliner:** distinguish selected objects from their collections and spot visibility, selection and view layer restrictions inside collapsed hierarchies.
-- **Vertex Groups:** find deform groups first in Object Data Properties, spot empty or zero-weight groups, and select multiple groups and invert their weights in Weight Paint and Edit Mode. [Vertex group controls](doc/bmax/FEATURES.md#vertex-group-selection-and-weight-inversion)
+- **Vertex Groups:** find deform groups first in Object Data Properties, spot empty or zero-weight groups, activate groups without changing the viewport selection, and use the left-hand selection icon to select multiple groups and invert their weights in Weight Paint and Edit Mode. [Vertex group controls](doc/bmax/FEATURES.md#vertex-group-selection-and-weight-inversion)
 - **Sculpt masks:** extract or slice masks to new objects while keeping material assignments, flat or smooth shading and object scale.
 - **Sculpt and paint:** build adjustable Multires sculpt layers, paint color detail, control brush depth and blend symmetry. [Hold Shift to select and edit Smooth](doc/bmax/manual/sculpt.md#edit-smooth-while-holding-shift) before starting a stroke.
 - **Rig with clearer bones:** adjust bone width and axis size, keep selected controls readable and align bones to a master.
@@ -20,11 +20,12 @@ Browse the [artist guide](doc/bmax/manual/README.md) for practical instructions,
 
 ## Recognize deform groups and zero weights
 
-Deform groups appear first in Object Data Properties. A bone icon marks a deform
-group with positive weights. A warning icon marks an empty group or a group
-whose weights are all zero, including deform groups.
+Deform groups appear first in Object Data Properties. A bone icon identifies
+a weighted deform group and the vertex group icon identifies a weighted regular
+group. A warning replaces either icon when a group is empty or its weights are
+all zero.
 
-<img src="doc/bmax/media/vertex_group_status.png" alt="Vertex Groups list showing warning icons on spine_01 through spine_03 and bone icons on the weighted deform groups below" width="214">
+<img src="doc/bmax/media/vertex_group_status.png" alt="Vertex Groups list with selection icons on the left, a bone for a weighted deform group, vertex group icons for regular groups, and warning icons for empty or zero-weight groups" width="214">
 
 ## Choose which modified images to save
 
