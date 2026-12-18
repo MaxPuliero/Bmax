@@ -1,11 +1,14 @@
 # Bmax — Blender for artists
 
-Bmax is a custom Blender 5.2.5 LTS build with tools for sculpting, rigging, UV editing and everyday scene work.
+Bmax is a custom Blender 5.2.6 LTS build with tools for sculpting, rigging, UV editing and everyday scene work.
 
 [**Download for Windows**](https://maxpuliero.gumroad.com/l/bmax) · [**Artist guide**](doc/bmax/manual/README.md) · [**What's new**](doc/bmax/manual/whats-new.md)
 
 ## Make room for your workflow
 
+- **Outliner:** distinguish selected objects from their collections and spot visibility, selection and view layer restrictions inside collapsed hierarchies.
+- **Vertex Groups:** find deform groups first in Object Data Properties, spot empty or zero-weight groups, and select multiple groups and invert their weights in Weight Paint and Edit Mode. [Vertex group controls](doc/bmax/FEATURES.md#vertex-group-selection-and-weight-inversion)
+- **Sculpt masks:** extract or slice masks to new objects while keeping material assignments, flat or smooth shading and object scale.
 - **Sculpt and paint:** build adjustable Multires sculpt layers, paint color detail, control brush depth and blend symmetry. [Hold Shift to select and edit Smooth](doc/bmax/manual/sculpt.md#edit-smooth-while-holding-shift) before starting a stroke.
 - **Rig with clearer bones:** adjust bone width and axis size, keep selected controls readable and align bones to a master.
 - **Inspect UVs:** spot overlaps and flipped faces, outline shells and adjust the texture background independently.
@@ -14,6 +17,14 @@ Bmax is a custom Blender 5.2.5 LTS build with tools for sculpting, rigging, UV e
 - **Save textures selectively:** inspect modified images in a compact scrolling list, select individual images or all images, and save each UDIM set as one image. See [Saving and compatibility](doc/bmax/manual/compatibility.md#choose-which-modified-images-to-save).
 
 Browse the [artist guide](doc/bmax/manual/README.md) for practical instructions, images and feature limits.
+
+## Recognize deform groups and zero weights
+
+Deform groups appear first in Object Data Properties. A bone icon marks a deform
+group with positive weights. A warning icon marks an empty group or a group
+whose weights are all zero, including deform groups.
+
+<img src="doc/bmax/media/vertex_group_status.png" alt="Vertex Groups list showing warning icons on spine_01 through spine_03 and bone icons on the weighted deform groups below" width="214">
 
 ## Choose which modified images to save
 

@@ -13,29 +13,37 @@
 #include "MEM_guardedalloc.h"
 
 #include "DNA_curve_types.h"
+#include "DNA_modifier_types.h"
 #include "DNA_lattice_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_meshdata_types.h"
 #include "DNA_object_types.h"
+#include "DNA_space_types.h"
 #include "DNA_scene_types.h"
 
 #include "BLI_array.hh"
 #include "BLI_bitmap.h"
 #include "BLI_listbase.h"
+#include "BLI_map.hh"
+#include "BLI_set.hh"
 #include "BLI_string.h"
 #include "BLI_string_utf8.h"
 #include "BLI_utildefines.h"
 #include "BLI_utildefines_stack.h"
 #include "BLI_vector.hh"
 
+#include "BKE_action.hh"
+#include "BKE_armature.hh"
 #include "BKE_attribute.hh"
 #include "BKE_context.hh"
 #include "BKE_curves.hh"
 #include "BKE_customdata.hh"
 #include "BKE_deform.hh"
 #include "BKE_editmesh.hh"
+#include "BKE_grease_pencil.hh"
 #include "BKE_grease_pencil_vertex_groups.hh"
 #include "BKE_lattice.hh"
+#include "BKE_layer.hh"
 #include "BKE_library.hh"
 #include "BKE_mesh.hh"
 #include "BKE_mesh_mapping.hh"
@@ -49,6 +57,8 @@
 
 #include "BLT_translation.hh"
 
+#include "ANIM_armature.hh"
+
 #include "DNA_armature_types.h"
 #include "RNA_access.hh"
 #include "RNA_define.hh"
@@ -57,6 +67,7 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
+#include "ED_armature.hh"
 #include "ED_curves.hh"
 #include "ED_grease_pencil.hh"
 #include "ED_mesh.hh"
@@ -1204,6 +1215,385 @@ static void vgroup_select_verts(const ToolSettings &tool_settings,
   }
   else if (ob->type == OB_GREASE_PENCIL) {
     vgroup_grease_pencil_select_verts(scene, tool_settings, def_group, select, *ob);
+  }
+}
+
+bool vgroup_list_supports_selection(const bContext *C, const Object *ob)
+{
+  const SpaceProperties *properties = CTX_wm_space_properties(C);
+  return properties && properties->mainb == BCONTEXT_DATA && ob && ob->type == OB_MESH &&
+         ELEM(ob->mode, OB_MODE_WEIGHT_PAINT, OB_MODE_EDIT) && ob == CTX_data_active_object(C) &&
+         ID_IS_EDITABLE(ob) && ob->data && ID_IS_EDITABLE(ob->data) &&
+         !ID_IS_OVERRIDE_LIBRARY(ob->data);
+}
+
+static Object *vgroup_list_modifier_rig(const ModifierData &md)
+{
+  if (md.type == eModifierType_Armature) {
+    const auto &modifier = reinterpret_cast<const ArmatureModifierData &>(md);
+    return (modifier.deformflag & ARM_DEF_VGROUP) ? modifier.object : nullptr;
+  }
+  if (md.type == eModifierType_GreasePencilArmature) {
+    const auto &modifier = reinterpret_cast<const GreasePencilArmatureModifierData &>(md);
+    return (modifier.deformflag & ARM_DEF_VGROUP) ? modifier.object : nullptr;
+  }
+  return nullptr;
+}
+
+static bool vgroup_list_has_deform_bone(bArmature &armature, const bDeformGroup &group)
+{
+  if (armature.edbo) {
+    const EditBone *bone = ED_armature_ebone_find_name(armature.edbo, group.name);
+    return bone && !(bone->flag & BONE_NO_DEFORM);
+  }
+  const Bone *bone = BKE_armature_find_bone_name(&armature, group.name);
+  return bone && !(bone->flag & BONE_NO_DEFORM);
+}
+
+void vgroup_list_status_get(const Object &ob, MutableSpan<VGroupListStatus> status)
+{
+  const ListBaseT<bDeformGroup> *groups = BKE_object_defgroup_list(&ob);
+  if (!groups || status.is_empty()) {
+    return;
+  }
+
+  /* A rig's group bindings still apply while its viewport modifier is suspended. */
+  Vector<bArmature *, 2> armatures;
+  VirtualModifierData virtual_modifiers;
+  for (const ModifierData *md = BKE_modifiers_get_virtual_modifierlist(&ob, &virtual_modifiers);
+       md;
+       md = md->next)
+  {
+    if (const Object *rig = vgroup_list_modifier_rig(*md)) {
+      armatures.append_non_duplicates(id_cast<bArmature *>(rig->data));
+    }
+  }
+
+  int index = 0;
+  for (const bDeformGroup &group : *groups) {
+    status[index++].deform = std::any_of(armatures.begin(), armatures.end(), [&](bArmature *arm) {
+      return vgroup_list_has_deform_bone(*arm, group);
+    });
+  }
+
+  int unweighted_groups = status.size();
+  const auto count_weights = [&](const MDeformVert &deform, Span<int> remap = {}) {
+    for (const MDeformWeight &weight : Span(deform.dw, deform.totweight)) {
+      if (!(weight.weight > 0.0f)) {
+        continue;
+      }
+      const int group = remap.is_empty() ?
+                            weight.def_nr :
+                            (remap.index_range().contains(weight.def_nr) ? remap[weight.def_nr] : -1);
+      if (status.index_range().contains(group) && !status[group].has_weight) {
+        status[group].has_weight = true;
+        unweighted_groups--;
+      }
+    }
+  };
+  const auto scan_vertices = [&](Span<MDeformVert> dverts, Span<int> remap = {}) {
+    for (const MDeformVert &deform : dverts) {
+      if (unweighted_groups == 0) {
+        break;
+      }
+      count_weights(deform, remap);
+    }
+  };
+
+  if (ob.type == OB_MESH) {
+    const Mesh &mesh = *id_cast<Mesh *>(ob.data);
+    if (const BMEditMesh *em = mesh.runtime->edit_mesh.get()) {
+      const BMesh *bm = em->bm;
+      const int offset = CustomData_get_offset(&bm->vdata, CD_MDEFORMVERT);
+      if (offset == -1) {
+        return;
+      }
+      BMIter iter;
+      const BMVert *vert;
+      BM_ITER_MESH (vert, &iter, const_cast<BMesh *>(bm), BM_VERTS_OF_MESH) {
+        count_weights(*static_cast<const MDeformVert *>(BM_ELEM_CD_GET_VOID_P(vert, offset)));
+        if (unweighted_groups == 0) {
+          break;
+        }
+      }
+    }
+    else {
+      scan_vertices(mesh.deform_verts());
+    }
+  }
+  else if (ob.type == OB_LATTICE) {
+    const Lattice &lattice = *vgroup_edit_lattice(const_cast<Object *>(&ob));
+    if (lattice.dvert) {
+      scan_vertices({lattice.dvert, lattice.pntsu * lattice.pntsv * lattice.pntsw});
+    }
+  }
+  else if (ob.type == OB_GREASE_PENCIL) {
+    const GreasePencil &grease_pencil = *id_cast<GreasePencil *>(ob.data);
+    Map<StringRef, int> group_by_name;
+    index = 0;
+    for (const bDeformGroup &group : *groups) {
+      group_by_name.add(group.name, index++);
+    }
+    for (const GreasePencilDrawingBase *drawing : grease_pencil.drawings()) {
+      if (unweighted_groups == 0) {
+        break;
+      }
+      if (drawing->type != GP_DRAWING) {
+        continue;
+      }
+      const auto &strokes = reinterpret_cast<const GreasePencilDrawing *>(drawing)->wrap().strokes();
+      /* Drawing weights index their local group list. Match the names to the object list. */
+      Vector<int> remap;
+      for (const bDeformGroup &group : strokes.vertex_group_names) {
+        remap.append(group_by_name.lookup_default(group.name, -1));
+      }
+      if (!remap.is_empty()) {
+        scan_vertices(strokes.deform_verts(), remap);
+      }
+    }
+  }
+}
+
+struct VGroupDeformBone {
+  Object *rig = nullptr;
+  bPoseChannel *channel = nullptr;
+  Bone *bone = nullptr;
+
+  bool is_selected() const
+  {
+    return channel && (channel->flag & POSE_SELECTED);
+  }
+};
+
+static VGroupDeformBone vgroup_list_deform_bone(ViewLayer *view_layer,
+                                                const ModifierData *first_modifier,
+                                                const Object *pose_armature,
+                                                const bDeformGroup &group)
+{
+  VGroupDeformBone target;
+  /* A modifier's viewport switch may be off while painting. Its group bindings still apply. */
+  for (const ModifierData *md = first_modifier; md; md = md->next) {
+    Object *rig = vgroup_list_modifier_rig(*md);
+    if (!rig || !rig->pose || (rig->mode & OB_MODE_EDIT)) {
+      continue;
+    }
+
+    const Base *base = BKE_view_layer_base_find(view_layer, rig);
+    if (!base || !(base->flag & BASE_ENABLED_AND_VISIBLE_IN_DEFAULT_VIEWPORT)) {
+      continue;
+    }
+
+    bPoseChannel *channel = BKE_pose_channel_find_name(rig->pose, group.name);
+    Bone *bone = channel ? channel->bone_get(*rig) : nullptr;
+    if (!bone || (bone->flag & BONE_NO_DEFORM) ||
+        !animrig::bone_is_selectable(id_cast<bArmature *>(rig->data), {channel, bone}))
+    {
+      continue;
+    }
+
+    if (rig == pose_armature) {
+      return {rig, channel, bone};
+    }
+    if (!target.channel || ((rig->mode & OB_MODE_POSE) && !(target.rig->mode & OB_MODE_POSE))) {
+      target = {rig, channel, bone};
+    }
+  }
+  return target;
+}
+
+static void vgroup_list_deform_bones(const bContext *C,
+                                     Object &ob,
+                                     MutableSpan<VGroupDeformBone> bones)
+{
+  ViewLayer *view_layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), view_layer);
+  const Object *pose_armature = BKE_object_pose_armature_get(&ob);
+  VirtualModifierData virtual_modifiers;
+  const ModifierData *first_modifier = BKE_modifiers_get_virtual_modifierlist(&ob,
+                                                                              &virtual_modifiers);
+  int index = 0;
+  for (const bDeformGroup &group : *BKE_object_defgroup_list(&ob)) {
+    bones[index++] = vgroup_list_deform_bone(view_layer, first_modifier, pose_armature, group);
+  }
+}
+
+void vgroup_list_selection_get(const bContext *C, Object &ob, MutableSpan<bool> selected)
+{
+  const int active = BKE_object_defgroup_active_index_get(&ob) - 1;
+  selected.fill(false);
+  if (ob.mode == OB_MODE_EDIT) {
+    int index = 0;
+    for (const bDeformGroup &group : *BKE_object_defgroup_list(&ob)) {
+      selected[index++] = (group.flag & DG_SELECT_EDIT) != 0;
+    }
+  }
+  else if (ob.mode == OB_MODE_WEIGHT_PAINT) {
+    Array<VGroupDeformBone> bones(selected.size());
+    vgroup_list_deform_bones(C, ob, bones);
+    /* An active mask or other non-deforming group remains individually editable. */
+    if (selected.index_range().contains(active) && !bones[active].channel) {
+      selected[active] = true;
+      return;
+    }
+    for (const int index : selected.index_range()) {
+      selected[index] = bones[index].is_selected();
+    }
+  }
+  if (selected.index_range().contains(active) &&
+      std::none_of(selected.begin(), selected.end(), [](bool value) { return value; }))
+  {
+    selected[active] = true;
+  }
+}
+
+static void vgroup_list_select_edit_mesh(bContext *C,
+                                         Object &ob,
+                                         const Span<bool> before,
+                                         const Span<bool> after,
+                                         const bool replace)
+{
+  BMEditMesh *em = BKE_editmesh_from_object(&ob);
+  if (!em) {
+    return;
+  }
+  BMesh *bm = em->bm;
+
+  const int offset = CustomData_get_offset(&bm->vdata, CD_MDEFORMVERT);
+  BMVert *vert;
+  BMIter iter;
+  BM_ITER_MESH (vert, &iter, bm, BM_VERTS_OF_MESH) {
+    if (BM_elem_flag_test(vert, BM_ELEM_HIDDEN)) {
+      continue;
+    }
+
+    bool was_in_selection = false;
+    bool in_selection = false;
+    if (offset != -1) {
+      const auto *deform = static_cast<const MDeformVert *>(
+          BM_ELEM_CD_GET_VOID_P(vert, offset));
+      for (const MDeformWeight &weight : Span(deform->dw, deform->totweight)) {
+        if (after.index_range().contains(weight.def_nr)) {
+          was_in_selection |= before[weight.def_nr];
+          in_selection |= after[weight.def_nr];
+        }
+      }
+    }
+    if (in_selection || replace || was_in_selection) {
+      BM_vert_select_set(bm, vert, in_selection);
+    }
+  }
+  EDBM_select_flush_from_verts(em, false);
+  EDBM_select_flush_from_verts(em, true);
+  BM_select_history_validate(bm);
+  EDBM_uvselect_clear(em);
+  DEG_id_tag_update(ob.data, ID_RECALC_SYNC_TO_EVAL | ID_RECALC_SELECT);
+  WM_event_add_notifier(C, NC_GEOM | ND_SELECT, ob.data);
+}
+
+static void vgroup_list_select_bones(const Span<VGroupDeformBone> bones,
+                                     const Span<bool> selection,
+                                     const int active)
+{
+  Set<Object *> changed_rigs;
+  for (const int index : bones.index_range()) {
+    const VGroupDeformBone &target = bones[index];
+    if (!target.channel || target.is_selected() == selection[index]) {
+      continue;
+    }
+    if (selection[index]) {
+      animrig::bone_select(target.channel);
+    }
+    else {
+      animrig::bone_deselect(target.channel);
+      auto *armature = id_cast<bArmature *>(target.rig->data);
+      if (armature->act_bone == target.bone) {
+        armature->act_bone = nullptr;
+      }
+    }
+    changed_rigs.add(target.rig);
+  }
+
+  if (bones.index_range().contains(active) && bones[active].channel) {
+    const VGroupDeformBone &target = bones[active];
+    auto *armature = id_cast<bArmature *>(target.rig->data);
+    armature->act_bone = target.bone;
+    changed_rigs.add(target.rig);
+  }
+  for (Object *rig : changed_rigs) {
+    ED_pose_bone_select_tag_update(rig);
+  }
+}
+
+void vgroup_list_select(bContext *C,
+                        Object &ob,
+                        const Span<int> indices,
+                        const int clicked_index,
+                        const VGroupListSelectOp operation)
+{
+  ListBaseT<bDeformGroup> *groups = BKE_object_defgroup_list_mutable(&ob);
+  const int count = groups->count();
+  if (!IndexRange(count).contains(clicked_index)) {
+    return;
+  }
+  const int previous_active = BKE_object_defgroup_active_index_get(&ob) - 1;
+  const bool edit_mode = ob.mode == OB_MODE_EDIT;
+  Array<VGroupDeformBone> bones(edit_mode ? 0 : count);
+  Array<bool> before(count, false);
+  if (edit_mode) {
+    vgroup_list_selection_get(C, ob, before);
+  }
+  else {
+    vgroup_list_deform_bones(C, ob, bones);
+    for (const int index : before.index_range()) {
+      before[index] = bones[index].is_selected();
+    }
+    if (std::none_of(indices.begin(), indices.end(), [&](int index) {
+          return before.index_range().contains(index) && bones[index].channel;
+        }))
+    {
+      /* Keep mask and other non-deforming groups usable without changing bone selection. */
+      if (operation != VGroupListSelectOp::Subtract) {
+        BKE_object_defgroup_active_index_set(&ob, clicked_index + 1);
+      }
+      else if (clicked_index == previous_active) {
+        BKE_object_defgroup_active_index_set(&ob, 0);
+      }
+      return;
+    }
+  }
+
+  Array<bool> after(before);
+  if (operation == VGroupListSelectOp::Replace) {
+    after.fill(false);
+  }
+  const bool select = operation != VGroupListSelectOp::Subtract &&
+                      !(operation == VGroupListSelectOp::Toggle && before[clicked_index] &&
+                        clicked_index == previous_active);
+  for (const int index : indices) {
+    if (after.index_range().contains(index) && (edit_mode || bones[index].channel)) {
+      after[index] = select;
+    }
+  }
+
+  int active = clicked_index;
+  if (!after[active]) {
+    active = after.index_range().contains(previous_active) && after[previous_active] ?
+                 previous_active :
+                 int(std::find(after.begin(), after.end(), true) - after.begin());
+    if (!after.index_range().contains(active)) {
+      active = -1;
+    }
+  }
+  BKE_object_defgroup_active_index_set(&ob, active + 1);
+  if (edit_mode) {
+    int index = 0;
+    for (bDeformGroup &group : *groups) {
+      SET_FLAG_FROM_TEST(group.flag, after[index++], DG_SELECT_EDIT);
+    }
+    vgroup_list_select_edit_mesh(C, ob, before, after, operation == VGroupListSelectOp::Replace);
+  }
+  else {
+    vgroup_list_select_bones(bones, after, active);
   }
 }
 
@@ -3379,10 +3769,26 @@ static wmOperatorStatus vertex_group_invert_exec(bContext *C, wmOperator *op)
 
   int subset_count, vgroup_tot;
 
-  const bool *vgroup_validmap = BKE_object_defgroup_subset_from_select_type(
-      ob, subset_type, &vgroup_tot, &subset_count);
-  vgroup_invert_subset(ob, vgroup_validmap, vgroup_tot, subset_count, auto_assign, auto_remove);
-  MEM_delete(vgroup_validmap);
+  if (RNA_boolean_get(op->ptr, "use_list_selection") && vgroup_list_supports_selection(C, ob)) {
+    Array<bool> selected(BKE_object_defgroup_count(ob));
+    vgroup_list_selection_get(C, *ob, selected);
+    int index = 0;
+    for (const bDeformGroup &group : *BKE_object_defgroup_list(ob)) {
+      selected[index] = selected[index] && !(group.flag & DG_LOCK_WEIGHT);
+      index++;
+    }
+    subset_count = std::count(selected.begin(), selected.end(), true);
+    if (subset_count == 0) {
+      return OPERATOR_CANCELLED;
+    }
+    vgroup_invert_subset(ob, selected.data(), selected.size(), subset_count, auto_assign, auto_remove);
+  }
+  else {
+    const bool *vgroup_validmap = BKE_object_defgroup_subset_from_select_type(
+        ob, subset_type, &vgroup_tot, &subset_count);
+    vgroup_invert_subset(ob, vgroup_validmap, vgroup_tot, subset_count, auto_assign, auto_remove);
+    MEM_delete(vgroup_validmap);
+  }
 
   DEG_id_tag_update(&ob->id, ID_RECALC_GEOMETRY);
   WM_event_add_notifier(C, NC_OBJECT | ND_DRAW, ob);
@@ -3396,7 +3802,7 @@ void OBJECT_OT_vertex_group_invert(wmOperatorType *ot)
   /* identifiers */
   ot->name = "Invert Vertex Group";
   ot->idname = "OBJECT_OT_vertex_group_invert";
-  ot->description = "Invert active vertex group's weights";
+  ot->description = "Invert the weights of the chosen vertex groups";
 
   /* API callbacks. */
   ot->poll = vertex_group_poll;
@@ -3404,6 +3810,13 @@ void OBJECT_OT_vertex_group_invert(wmOperatorType *ot)
 
   /* flags */
   ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
+
+  PropertyRNA *use_list_selection = RNA_def_boolean(ot->srna,
+                                                    "use_list_selection",
+                                                    false,
+                                                    "Selected Vertex Groups",
+                                                    "Invert the unlocked vertex groups selected in the list");
+  RNA_def_property_flag(use_list_selection, PROP_HIDDEN | PROP_SKIP_SAVE);
 
   vgroup_operator_subset_select_props(ot, true);
   RNA_def_boolean(ot->srna,

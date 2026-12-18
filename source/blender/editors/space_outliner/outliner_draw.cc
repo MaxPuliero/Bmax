@@ -1172,6 +1172,70 @@ static bool outliner_restrict_properties_collection_set(Scene *scene,
   return true;
 }
 
+/* Use collection membership so collapsed rows, filtered objects and linked IDs are included. */
+struct CollectionRestrictions {
+  ViewLayer *view_layer;
+  int columns;
+  Map<const Collection *, int> restricted_columns;
+  Map<const LayerCollection *, bool> excluded_descendants;
+
+  int get_object_restrictions(const Collection &collection)
+  {
+    if (const int *cached = restricted_columns.lookup_ptr(&collection)) {
+      return *cached;
+    }
+
+    int restricted = (collection.flag & COLLECTION_HIDE_SELECT) ? SO_RESTRICT_SELECT : 0;
+    for (const CollectionObject &member : collection.gobject) {
+      const Object &object = *member.ob;
+      if (object.visibility_flag & OB_HIDE_SELECT) {
+        restricted |= SO_RESTRICT_SELECT;
+      }
+      if (object.visibility_flag & OB_HIDE_VIEWPORT) {
+        restricted |= SO_RESTRICT_VIEWPORT;
+      }
+      if (object.visibility_flag & OB_HIDE_RENDER) {
+        restricted |= SO_RESTRICT_RENDER;
+      }
+      if ((columns & SO_RESTRICT_HIDE) && !(restricted & SO_RESTRICT_HIDE)) {
+        const Base *base = BKE_view_layer_base_find(view_layer, member.ob);
+        if (base && (base->flag & BASE_HIDDEN)) {
+          restricted |= SO_RESTRICT_HIDE;
+        }
+      }
+      if ((restricted & columns) == columns) {
+        break;
+      }
+    }
+    for (const CollectionChild &child : collection.children) {
+      if ((restricted & columns) == columns) {
+        break;
+      }
+      restricted |= get_object_restrictions(*child.collection);
+    }
+    restricted &= columns;
+    restricted_columns.add(&collection, restricted);
+    return restricted;
+  }
+
+  bool has_excluded_descendant(const LayerCollection &layer_collection)
+  {
+    if (const bool *cached = excluded_descendants.lookup_ptr(&layer_collection)) {
+      return *cached;
+    }
+
+    /* Exclusion belongs to a specific branch of the view layer's collection tree. */
+    const bool excluded = std::any_of(layer_collection.layer_collections.begin(),
+                                      layer_collection.layer_collections.end(),
+                                      [&](const LayerCollection &child) {
+                                        return (child.flag & LAYER_COLLECTION_EXCLUDE) ||
+                                               has_excluded_descendant(child);
+                                      });
+    excluded_descendants.add(&layer_collection, excluded);
+    return excluded;
+  }
+};
+
 static void outliner_draw_restrictbuts(ui::Block *block,
                                        const Main &bmain,
                                        Scene *scene,
@@ -1179,7 +1243,8 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                        ARegion *region,
                                        SpaceOutliner *space_outliner,
                                        ListBaseT<TreeElement> *lb,
-                                       RestrictPropertiesActive props_active_parent)
+                                       RestrictPropertiesActive props_active_parent,
+                                       CollectionRestrictions &collection_restrictions)
 {
   /* Get RNA properties (once for speed). */
   static RestrictProperties props = {false};
@@ -1631,6 +1696,10 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                                                   static_cast<LayerCollection *>(te.directdata) :
                                                   nullptr;
           Collection *collection = outliner_collection_from_tree_element(&te);
+          const int restricted_columns = collection_restrictions.columns ?
+                                             collection_restrictions.get_object_restrictions(
+                                                 *collection) :
+                                             0;
 
           if (layer_collection != nullptr) {
             if (space_outliner->show_restrict_flags & SO_RESTRICT_ENABLE) {
@@ -1652,6 +1721,11 @@ static void outliner_draw_restrictbuts(ui::Block *block,
                               layer_collection,
                               const_cast<char *>("exclude"));
               button_flag_enable(bt, ui::BUT_DRAG_LOCK);
+              if (props_active.layer_collection_exclude &&
+                  collection_restrictions.has_excluded_descendant(*layer_collection))
+              {
+                button_drawflag_enable(bt, ui::BUT_ICON_DIMMED);
+              }
             }
 
             if (space_outliner->show_restrict_flags & SO_RESTRICT_HIDE) {
@@ -1677,6 +1751,11 @@ static void outliner_draw_restrictbuts(ui::Block *block,
               button_flag_enable(bt, ui::BUT_DRAG_LOCK);
               if (!props_active.layer_collection_hide_viewport) {
                 button_flag_enable(bt, ui::BUT_INACTIVE);
+              }
+              else if ((restricted_columns & SO_RESTRICT_HIDE) &&
+                       !(layer_collection->flag & LAYER_COLLECTION_HIDE))
+              {
+                button_drawflag_enable(bt, ui::BUT_ICON_DIMMED);
               }
             }
 
@@ -1769,6 +1848,11 @@ static void outliner_draw_restrictbuts(ui::Block *block,
             if (!props_active.collection_hide_viewport) {
               button_flag_enable(bt, ui::BUT_INACTIVE);
             }
+            else if ((restricted_columns & SO_RESTRICT_VIEWPORT) &&
+                     !(collection->flag & COLLECTION_HIDE_VIEWPORT))
+            {
+              button_drawflag_enable(bt, ui::BUT_ICON_DIMMED);
+            }
           }
 
           if (space_outliner->show_restrict_flags & SO_RESTRICT_RENDER) {
@@ -1802,6 +1886,11 @@ static void outliner_draw_restrictbuts(ui::Block *block,
             button_flag_enable(bt, ui::BUT_DRAG_LOCK);
             if (!props_active.collection_hide_render) {
               button_flag_enable(bt, ui::BUT_INACTIVE);
+            }
+            else if ((restricted_columns & SO_RESTRICT_RENDER) &&
+                     !(collection->flag & COLLECTION_HIDE_RENDER))
+            {
+              button_drawflag_enable(bt, ui::BUT_ICON_DIMMED);
             }
           }
 
@@ -1837,6 +1926,9 @@ static void outliner_draw_restrictbuts(ui::Block *block,
             if (!props_active.collection_hide_select) {
               button_flag_enable(bt, ui::BUT_INACTIVE);
             }
+            else if (restricted_columns & SO_RESTRICT_SELECT) {
+              button_drawflag_enable(bt, ui::BUT_ICON_DIMMED);
+            }
           }
         }
       }
@@ -1849,8 +1941,15 @@ static void outliner_draw_restrictbuts(ui::Block *block,
     }
 
     if (TSELEM_OPEN(tselem, space_outliner)) {
-      outliner_draw_restrictbuts(
-          block, bmain, scene, view_layer, region, space_outliner, &te.subtree, props_active);
+      outliner_draw_restrictbuts(block,
+                                 bmain,
+                                 scene,
+                                 view_layer,
+                                 region,
+                                 space_outliner,
+                                 &te.subtree,
+                                 props_active,
+                                 collection_restrictions);
     }
   }
 }
@@ -3771,39 +3870,26 @@ static void outliner_draw_struct_marks(ARegion *region,
 
 /* Collection rows inherit object-row highlighting without changing tree selection flags.
  * Memoize collection contents for this draw so collapsed and shared collections stay cheap. */
-enum class CollectionSelectionHighlight { None, Selected, Active };
-
 struct CollectionSelectionHighlights {
   Set<const Object *> selected_objects;
-  Set<const Object *> active_objects;
-  Map<const Collection *, CollectionSelectionHighlight> collections;
+  Map<const Collection *, bool> collections;
 
-  CollectionSelectionHighlight get(const Collection &collection)
+  bool get(const Collection &collection)
   {
-    if (const auto *cached = collections.lookup_ptr(&collection)) {
+    if (const bool *cached = collections.lookup_ptr(&collection)) {
       return *cached;
     }
-    CollectionSelectionHighlight highlight = CollectionSelectionHighlight::None;
-    for (const CollectionObject &cob : collection.gobject) {
-      if (active_objects.contains(cob.ob)) {
-        highlight = CollectionSelectionHighlight::Active;
-        break;
-      }
-      if (selected_objects.contains(cob.ob)) {
-        highlight = CollectionSelectionHighlight::Selected;
-      }
-    }
-    for (const CollectionChild &child : collection.children) {
-      if (highlight == CollectionSelectionHighlight::Active) {
-        break;
-      }
-      const CollectionSelectionHighlight child_highlight = get(*child.collection);
-      if (int(child_highlight) > int(highlight)) {
-        highlight = child_highlight;
-      }
-    }
-    collections.add(&collection, highlight);
-    return highlight;
+    const bool contains_selected_object =
+        std::any_of(collection.gobject.begin(),
+                    collection.gobject.end(),
+                    [&](const CollectionObject &member) {
+                      return selected_objects.contains(member.ob);
+                    }) ||
+        std::any_of(collection.children.begin(),
+                    collection.children.end(),
+                    [&](const CollectionChild &child) { return get(*child.collection); });
+    collections.add(&collection, contains_selected_object);
+    return contains_selected_object;
   }
 };
 
@@ -3827,13 +3913,15 @@ static void outliner_draw_highlights(const ARegion *region,
     tree_iterator::all(space_outliner->runtime->tree, [&](const TreeElement *te) {
       const TreeStoreElem *tselem = TREESTORE(te);
       if (tselem->type == TSE_SOME_ID && te->idcode == ID_OB && (tselem->flag & TSE_SELECTED)) {
-        const Object *object = id_cast<Object *>(tselem->id);
-        collection_highlights.selected_objects.add(object);
-        if (tselem->flag & TSE_ACTIVE) {
-          collection_highlights.active_objects.add(object);
-        }
+        collection_highlights.selected_objects.add(id_cast<Object *>(tselem->id));
       }
     });
+  }
+
+  float col_collection_object[4];
+  copy_v4_v4(col_collection_object, col_active);
+  for (int i = 0; i < 3; i++) {
+    col_collection_object[i] = std::min(1.0f, col_collection_object[i] * 1.45f);
   }
 
   tree_iterator::all_open(*space_outliner, [&](const TreeElement *te) {
@@ -3851,7 +3939,7 @@ static void outliner_draw_highlights(const ARegion *region,
                   start_y + UI_UNIT_Y - ufac);
     draw_roundbox_corner_set(ui::CNR_ALL);
 
-    CollectionSelectionHighlight collection_highlight = CollectionSelectionHighlight::None;
+    bool collection_highlight = false;
     if (!collection_highlights.selected_objects.is_empty() &&
         (tselem->type == TSE_LAYER_COLLECTION ||
          (tselem->type == TSE_SOME_ID && te->idcode == ID_GR)))
@@ -3863,20 +3951,31 @@ static void outliner_draw_highlights(const ARegion *region,
       }
     }
 
-    /* Selection status. */
-    if (((tselem->flag & TSE_ACTIVE) && (tselem->flag & TSE_SELECTED)) ||
-        collection_highlight == CollectionSelectionHighlight::Active)
-    {
-      ui::draw_roundbox_4fv(&rect, true, radius, col_active);
-
-      float col_active_outline[4];
-      ui::theme::get_color_shade_4fv(TH_SELECT_ACTIVE, 40, col_active_outline);
-      ui::draw_roundbox_4fv(&rect, false, radius, col_active_outline);
+    /* Use a common fill for the collection chain, even when it contains several selected rows. */
+    const bool selected = tselem->flag & TSE_SELECTED;
+    const bool active = selected && (tselem->flag & TSE_ACTIVE);
+    const bool is_object = tselem->type == TSE_SOME_ID && te->idcode == ID_OB;
+    const float *fill = active ? col_active : col_selection;
+    if (collection_highlight) {
+      fill = col_active;
     }
-    else if ((tselem->flag & TSE_SELECTED) ||
-             collection_highlight == CollectionSelectionHighlight::Selected)
-    {
-      ui::draw_roundbox_4fv(&rect, true, radius, col_selection);
+    else if (selected && is_object && !collection_highlights.selected_objects.is_empty()) {
+      for (const TreeElement *parent = te->parent; parent; parent = parent->parent) {
+        const Collection *collection = outliner_collection_from_tree_element(parent);
+        if (collection && !(collection->flag & COLLECTION_IS_MASTER)) {
+          fill = col_collection_object;
+          break;
+        }
+      }
+    }
+
+    if (selected || collection_highlight) {
+      ui::draw_roundbox_4fv(&rect, true, radius, fill);
+      if (active && is_object) {
+        float col_active_outline[4];
+        ui::theme::get_color_shade_4fv(TH_SELECT_ACTIVE, 40, col_active_outline);
+        ui::draw_roundbox_4fv(&rect, false, radius, col_active_outline);
+      }
     }
 
     /* Highlights. */
@@ -4214,6 +4313,15 @@ void draw_outliner(const bContext *C, bool do_rebuild)
     /* draw restriction columns */
     RestrictPropertiesActive props_active;
     memset(&props_active, 1, sizeof(RestrictPropertiesActive));
+    int object_columns = space_outliner->show_restrict_flags &
+                         (SO_RESTRICT_SELECT | SO_RESTRICT_VIEWPORT | SO_RESTRICT_RENDER);
+    if (space_outliner->outlinevis == SO_VIEW_LAYER &&
+        (space_outliner->show_restrict_flags & SO_RESTRICT_HIDE))
+    {
+      BKE_view_layer_synced_ensure(*tvc.bmain, tvc.scene, tvc.view_layer);
+      object_columns |= SO_RESTRICT_HIDE;
+    }
+    CollectionRestrictions collection_restrictions{tvc.view_layer, object_columns, {}, {}};
     outliner_draw_restrictbuts(block,
                                *tvc.bmain,
                                tvc.scene,
@@ -4221,7 +4329,8 @@ void draw_outliner(const bContext *C, bool do_rebuild)
                                region,
                                space_outliner,
                                &space_outliner->runtime->tree,
-                               props_active);
+                               props_active,
+                               collection_restrictions);
   }
 
   /* Draw mode icons */

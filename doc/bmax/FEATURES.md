@@ -1,5 +1,67 @@
 # Bmax feature inventory
 
+## Blender 5.2.6 LTS synchronization (2026-12-18)
+
+The production delta from upstream v5.2.5 to v5.2.6 was applied on the local branch codex/bmax-5.2.6. The Outliner, Sculpt masks and Vertex Groups improvements from 5.3 are ported to the 5.2 edit-mesh and UI APIs. See the Windows build record for compilation status.
+
+## Vertex group categories and weight warnings
+
+Object Data Properties displays deform groups first, followed by regular groups
+in a separate block. Filtering, sorting, and reverse sort preserve the two blocks
+without changing the mesh's stored group order. Groups bound to a deforming bone
+show a bone icon beside the usual vertex group icon. A warning takes that
+position if the group is empty or has no positive weights. The status follows
+live mesh edits and stays available when armature deformation is temporarily
+disabled in Weight Paint. The original 5.3 OpenGL and Vulkan checks covered empty groups,
+explicit zero weights, live Edit Mode changes, name filtering, and range
+selection after reversing the sort order.
+
+## Vertex group selection and weight inversion
+
+In mesh Weight Paint or Edit Mode, click a vertex group in Properties > Object
+Data to replace the selection. Shift selects a range in the displayed list,
+Ctrl adds or activates a group and toggles an already-active group, and
+Ctrl+Shift adds a range. Alt removes a group and Alt+Shift removes a range.
+The active group has an outlined highlight and the other selected groups use
+a darker highlight.
+
+In Weight Paint the list selects the corresponding deform bones. Groups
+without a selectable, same-name deform bone can still be made active for
+weight editing. In Edit Mode it selects the visible vertices in the groups.
+Vertices shared with another selected group remain selected when a group is
+removed from the selection.
+
+Invert in the panel uses the existing weight inversion operator on the
+selected unlocked groups. It respects the normal vertex selection and paint
+mask rules. The original 5.3 native list tests passed on OpenGL and Vulkan for replacement,
+modifier clicks, overlapping vertex memberships, deform bones, and inverted
+weights in both modes.
+
+## Outliner selection and visibility, and Sculpt mask extraction
+
+The Outliner uses a selection fill with RGB values 45% brighter than its
+containing collections, within the theme color range. The active selected object
+draws an outline around its highlight. The eye, monitor, render, and selection
+icons on a collection draw at 30% opacity when a contained object has the
+matching restriction. A nested collection with selection disabled also dims
+the selection icon on its parents. The exclusion checkbox dims when a nested
+collection is excluded from the current view layer. These indicators work with
+collapsed rows and linked data. The controls still toggle their own collection.
+
+Mask Extract and Mask Slice to New Object carry over material slots, including
+object-level overrides, and preserve the smooth or flat shading of original
+faces. Boundary and fill faces take their material and shading from an adjacent
+retained face. The new object keeps the source scale, rotation mode, delta
+transforms and parent, so vertices can stay in local space.
+
+The original Bmax 5.3.1 Release INSTALL passed. OpenGL and Vulkan screenshots
+confirmed the selection color, the outline on the active object, and per-column
+opacity on nested collections, including collapsed rows and linked objects.
+Selection and exclusion checks also switched between view layers to confirm
+that exclusion indicators follow the active view layer. Sculpt checks covered
+non-uniform and negative scale, a scaled parent, shrinkwrap, generated
+boundary and fill faces, mixed smooth and flat shading, and material overrides.
+
 ## Blender 5.2.5 LTS synchronization (2026-12-09)
 
 The 5.2 LTS source on `codex/bmax-5.2.5` incorporates the production delta

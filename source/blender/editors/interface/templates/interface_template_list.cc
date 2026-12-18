@@ -9,6 +9,9 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "DNA_ID.h"
+
+#include "BLI_array.hh"
 #include "BLI_fnmatch.h"
 #include "BLI_function_ref.hh"
 #include "BLI_listbase.h"
@@ -19,10 +22,12 @@
 #include "BLI_utildefines.h"
 #include "BLI_vector.hh"
 
+#include "BKE_deform.hh"
 #include "BKE_screen.hh"
 
 #include "BLT_translation.hh"
 
+#include "ED_object_vgroup.hh"
 #include "ED_screen.hh"
 
 #include "MEM_guardedalloc.h"
@@ -68,6 +73,8 @@ struct _uilist_item {
  */
 struct TemplateListItems {
   Vector<_uilist_item> item_vec = {};
+  Object *vertex_group_object = nullptr;
+  Array<ed::object::VGroupListStatus> vertex_group_status;
   /* Index of the active item following visual order. I.e. unlike
    * TemplateListInputData.active_item_idx, this is the index after sorting. */
   int active_item_idx = 0;
@@ -484,6 +491,47 @@ static void template_uilist_collect_items(PointerRNA *list_ptr,
   r_items->active_item_idx = activei_mapping_pending ? -1 : activei;
 }
 
+/* Keep deform groups first while preserving the visible order within either category.
+ * Store the partition in the list's sort map so keyboard and range selection follow it. */
+static void template_vgroup_list_partition(uiList &list,
+                                            const Span<ed::object::VGroupListStatus> status)
+{
+  uiListDyn &dyn_data = *list.dyn_data;
+  const int shown = dyn_data.items_shown;
+  if (shown < 2) {
+    return;
+  }
+
+  const bool reverse = (list.filter_sort_flag & UILST_FLT_SORT_REVERSE) != 0;
+  Array<int> display_to_filtered(shown);
+  Array<bool> deform_by_filtered(shown);
+  int normal_count = 0;
+  int filtered = 0;
+  for (const int index : status.index_range()) {
+    if (uilist_item_index_is_filtered_visible(&list, index)) {
+      const int sorted = dyn_data.items_filter_neworder ? dyn_data.items_filter_neworder[filtered] :
+                                                         filtered;
+      display_to_filtered[reverse ? shown - sorted - 1 : sorted] = filtered;
+      deform_by_filtered[filtered] = status[index].deform;
+      normal_count += !status[index].deform;
+      filtered++;
+    }
+  }
+  if (normal_count == 0 || normal_count == shown) {
+    return;
+  }
+
+  if (!dyn_data.items_filter_neworder) {
+    dyn_data.items_filter_neworder = MEM_new_array_uninitialized<int>(shown,
+                                                                      "Vertex group list order");
+  }
+  int next_position[] = {shown - normal_count, 0};
+  for (const int index : display_to_filtered) {
+    const int display = next_position[deform_by_filtered[index]]++;
+    dyn_data.items_filter_neworder[index] = reverse ? shown - display - 1 : display;
+  }
+}
+
 /**
  * Create the UI-list representation of the list items, sorted and filtered if needed.
  */
@@ -515,6 +563,17 @@ static void template_uilist_collect_display_items(const bContext *C,
     items_shown = dyn_data->items_shown;
     if (items_shown >= 0) {
       r_items->item_vec.resize(items_shown);
+      if (STREQ(ui_list->type->idname, "MESH_UL_vgroups") && input_data->dataptr.owner_id &&
+          GS(input_data->dataptr.owner_id->name) == ID_OB)
+      {
+        auto *ob = reinterpret_cast<Object *>(input_data->dataptr.owner_id);
+        if (dyn_data->items_len == BKE_object_defgroup_count(ob)) {
+          r_items->vertex_group_object = ob;
+          r_items->vertex_group_status.reinitialize(dyn_data->items_len);
+          ed::object::vgroup_list_status_get(*ob, r_items->vertex_group_status);
+          template_vgroup_list_partition(*ui_list, r_items->vertex_group_status);
+        }
+      }
       // printf("%s: items shown: %d.\n", __func__, items_shown);
 
       template_uilist_collect_items(
@@ -715,6 +774,14 @@ static void template_uilist_layout_draw(const bContext *C,
       /* init numbers */
       uilist_prepare(ui_list, items, &adjusted_layout_data, &visual_info);
 
+      Object *vertex_group_object = nullptr;
+      Array<bool> selected_groups;
+      if (ed::object::vgroup_list_supports_selection(C, items->vertex_group_object)) {
+        vertex_group_object = items->vertex_group_object;
+        selected_groups.reinitialize(items->vertex_group_status.size());
+        ed::object::vgroup_list_selection_get(C, *vertex_group_object, selected_groups);
+      }
+
       int i = 0;
       if (input_data->dataptr.data && input_data->prop) {
 
@@ -751,6 +818,13 @@ static void template_uilist_layout_draw(const bContext *C,
                                                "(Double click to rename)") :
                                           TIP_("Select List Item"));
 
+          if (vertex_group_object && selected_groups.index_range().contains(org_i)) {
+            but->custom_data = ui_list;
+            if (selected_groups[org_i]) {
+              button_flag_enable(but, UI_SELECT_DRAW);
+            }
+          }
+
           if ((dyntip_data = uilist_item_use_dynamic_tooltip(itemptr,
                                                              input_data->item_dyntip_propname)))
           {
@@ -760,6 +834,14 @@ static void template_uilist_layout_draw(const bContext *C,
           Layout &item_row = overlap->row(true);
 
           uiLayoutListItemAddPadding(&item_row);
+
+          if (items->vertex_group_status.index_range().contains(org_i)) {
+            const ed::object::VGroupListStatus &status = items->vertex_group_status[org_i];
+            const int status_icon = !status.has_weight ? ICON_STATUS_WARNING :
+                                    status.deform     ? ICON_BONE_DATA :
+                                                        ICON_BLANK1;
+            item_row.label("", status_icon);
+          }
 
           sub = &item_row.row(false);
           icon = icon_from_rnaptr(C, itemptr, rnaicon, false);

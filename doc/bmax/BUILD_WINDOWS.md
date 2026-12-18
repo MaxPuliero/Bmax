@@ -1,5 +1,24 @@
 # Building Bmax on Windows
 
+## Blender 5.2.6 LTS upgrade (2026-12-18)
+
+The production delta from `v5.2.5` to
+[`v5.2.6`](https://projects.blender.org/blender/blender/src/tag/v5.2.6)
+(`7ff2de0bb2c1752308c125a2c78ef6bd20d8156f`) was integrated on
+`codex/bmax-5.2.6`, based on Bmax `d40e4a49a08e`. The Outliner, sculpt mask
+extraction and Vertex Groups changes from Bmax 5.3.1 were ported with the
+5.2 edit mesh and include APIs.
+
+Changes to shared animation and Cycles structures required a complete Release
+rebuild. The rebuild and INSTALL commands in the 5.2.5 section succeeded using
+the same cache, CUDA 12.8.1, OptiX 9.0.0, HIP 7.1.1 and HIP parallel properties.
+The installed `D:\blender_build\bmax5.2.3\bin\blender.exe` reports Bmax 5.2.6 LTS
+and matches the Release binary (SHA-256
+`90F9410427989A40EAD95561D7A2B9A14D280D22140763BE42FBF9EAC4ECEBC9`).
+All 8 CUDA, 9 OptiX and 18 HIP kernel files were regenerated and their installed
+SHA-256 hashes match the build outputs. Verification was limited to compilation,
+installation, version and binary integrity as requested for this bugfix release.
+
 ## Blender 5.2.5 LTS upgrade (2026-12-09)
 
 The production delta from upstream `v5.2.4` to

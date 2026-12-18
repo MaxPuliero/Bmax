@@ -58,7 +58,18 @@ When you want to affect one object, select only that object. Material node editi
 
 Coincident objects and bones keep the selected element's highlight visible, with the selected active element taking priority.
 
-In the Outliner, collections containing selected objects stay highlighted even when collapsed. The active object's name remains easier to identify after deselection.
+In the Outliner, collections containing selected objects stay highlighted even when collapsed. A selected object inside a collection has a fill 45% brighter than its containing collections, within the theme's color range. The active selected object's row has an outline.
+
+Enabled restriction icons on a collection dim to 30% opacity when the corresponding restriction applies inside it:
+
+| Icon | What the dimmed state indicates |
+| --- | --- |
+| Eye | A contained object is temporarily hidden in the current View Layer. |
+| Monitor or camera | A contained object is disabled in viewports or renders, respectively. |
+| Disable Selection | A contained object or nested collection has selection disabled. |
+| Exclude from View Layer | A nested collection is excluded from the current View Layer. |
+
+The indicators work with closed collections and linked data. Clicking a control changes the collection's own setting.
 
 **Shift-click** selects a range and makes the clicked endpoint active. **Ctrl+Shift-click** adds a range.
 

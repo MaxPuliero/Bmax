@@ -2,7 +2,7 @@
 
 ## Repository e documentazione
 
-- Questo checkout contiene il fork Bmax di Blender 5.2.5 LTS. Il branch di riferimento è `codex/bmax-5.2.5`; il remoto di pubblicazione è `origin` (`https://github.com/MaxPuliero/Bmax.git`). Le versioni 5.2 LTS e 5.3 hanno checkout e build separati; `main` conserva la base storica. Non pubblicare modifiche nel repository originale di Blender.
+- Questo checkout contiene il fork Bmax di Blender 5.2.6 LTS. Il branch di riferimento è `codex/bmax-5.2.6`; il remoto di pubblicazione è `origin` (`https://github.com/MaxPuliero/Bmax.git`). Le versioni 5.2 LTS e 5.3 hanno checkout e build separati; `main` conserva la base storica. Non pubblicare modifiche nel repository originale di Blender.
 - Leggere `README.md`, `doc/bmax/FEATURES.md` e `doc/bmax/BUILD_WINDOWS.md` prima di modificare funzionalità o compilazione. L'inventario delle feature descrive lo stato implementato; `doc/armature_ui_plan.md` è un documento storico.
 - Aggiornare README e inventario quando cambia il comportamento per l'utente. Aggiornare la guida di build quando cambiano i comandi, i percorsi o le verifiche. Non presentare proposte come funzionalità implementate.
 - Il filtro delle linee di relazione è stato tolto dalle attività richieste: non reintrodurlo senza una nuova richiesta.

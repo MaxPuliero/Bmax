@@ -55,6 +55,10 @@ Hidden geometry stays excluded. The setting is saved per viewport.
 
 Interactive **Scale (S)** in the 3D Viewport stops at zero. Press **N** during the operation to allow negative scaling. Typing a negative value also allows inversion. Each new scaling operation starts with the zero limit enabled.
 
+With **Options > Affect Only > Origins**, the display axes start at 0.2 Blender
+units. Uniform scaling changes their display during the gesture and resets it
+on confirmation. Per-axis scaling stays visible.
+
 ## Keep Decimate responsive
 
 The Decimate modifier's **Cache Result** option is enabled by default. It reuses an unchanged result when you adjust modifiers further down the stack. Changing the incoming mesh or Decimate settings refreshes the result.

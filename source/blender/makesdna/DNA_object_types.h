@@ -54,6 +54,7 @@ struct bFaceMap;
 /** #bDeformGroup::flag */
 enum ebDeformGroup_Flag : char {
   DG_LOCK_WEIGHT = 1,
+  DG_SELECT_EDIT = 1 << 1,
 };
 ENUM_OPERATORS(ebDeformGroup_Flag)
 
@@ -337,7 +338,6 @@ ENUM_OPERATORS(ObjectModifierFlag)
 struct bDeformGroup {
   struct bDeformGroup *next = nullptr, *prev = nullptr;
   char name[/*MAX_VGROUP_NAME*/ 64] = "";
-  /* need this flag for locking weights */
   ebDeformGroup_Flag flag = {};
   char _pad0[7] = {};
 };

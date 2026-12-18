@@ -521,6 +521,9 @@ enum {
 
   /** Draw icon inverted to indicate a special state. */
   BUT_ICON_INVERT = 1 << 27,
+
+  /** Dim the icon while keeping the button interactive. */
+  BUT_ICON_DIMMED = 1 << 28,
 };
 
 enum class ButPointerType : uint8_t {
