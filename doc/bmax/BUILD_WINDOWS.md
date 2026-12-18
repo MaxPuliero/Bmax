@@ -1,5 +1,19 @@
 # Building Bmax on Windows
 
+## Vertex group activation and compact icons (2026-12-18)
+
+Release INSTALL succeeded for Bmax 5.3.1 using the existing Windows build
+configuration and GPU toolchains. Installed executable:
+`D:/blender_build/Bmax5.3/bin/blender.exe`. Its SHA-256 matches the Release build output:
+`B228BD2CF8FE3937E35522C7A7F6A63C0C50259289A0EA6CD3267EB87F6A00E5`.
+
+Native GUI checks in Edit Mode on both versions verified name activation without
+changing vertex selection, Assign into an existing group, Ctrl/Shift/Alt
+selection on the left icon, and renaming while preserving the selection.
+Screenshots confirmed the compact bone, vertex group, and warning icons for
+weighted deform and regular groups, an empty deform group, and a zero-weight
+regular group. The verification fixtures were temporary.
+
 ## Bmax 5.3.1 Vertex Groups build (2026-12-17)
 
 The running standard executable was in use, so the verified Release runtime

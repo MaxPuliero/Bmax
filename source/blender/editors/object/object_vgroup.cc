@@ -1411,7 +1411,10 @@ static void vgroup_list_deform_bones(const bContext *C,
   }
 }
 
-void vgroup_list_selection_get(const bContext *C, Object &ob, MutableSpan<bool> selected)
+void vgroup_list_selection_get(const bContext *C,
+                               Object &ob,
+                               MutableSpan<bool> selected,
+                               const bool fallback_to_active)
 {
   const int active = BKE_object_defgroup_active_index_get(&ob) - 1;
   selected.fill(false);
@@ -1425,7 +1428,7 @@ void vgroup_list_selection_get(const bContext *C, Object &ob, MutableSpan<bool> 
     Array<VGroupDeformBone> bones(selected.size());
     vgroup_list_deform_bones(C, ob, bones);
     /* An active mask or other non-deforming group remains individually editable. */
-    if (selected.index_range().contains(active) && !bones[active].channel) {
+    if (fallback_to_active && selected.index_range().contains(active) && !bones[active].channel) {
       selected[active] = true;
       return;
     }
@@ -1433,7 +1436,7 @@ void vgroup_list_selection_get(const bContext *C, Object &ob, MutableSpan<bool> 
       selected[index] = bones[index].is_selected();
     }
   }
-  if (selected.index_range().contains(active) &&
+  if (fallback_to_active && selected.index_range().contains(active) &&
       std::none_of(selected.begin(), selected.end(), [](bool value) { return value; }))
   {
     selected[active] = true;
@@ -1534,7 +1537,7 @@ void vgroup_list_select(bContext *C,
   Array<VGroupDeformBone> bones(edit_mode ? 0 : count);
   Array<bool> before(count, false);
   if (edit_mode) {
-    vgroup_list_selection_get(C, ob, before);
+    vgroup_list_selection_get(C, ob, before, false);
   }
   else {
     vgroup_list_deform_bones(C, ob, bones);

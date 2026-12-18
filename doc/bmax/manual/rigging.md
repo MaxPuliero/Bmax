@@ -37,19 +37,25 @@ Open **Properties > Object Data > Vertex Groups** on a mesh. Deform groups
 appear first, followed by regular groups. Filtering and sorting preserve the
 two blocks and the stored vertex group order.
 
-A bone icon identifies a group bound to a bone with **Deform** enabled. A
-warning icon appears in the same column when a group is empty or all its
-weights are zero. This applies to both deform and regular groups.
+A bone icon identifies a weighted group bound to a bone with **Deform** enabled.
+The vertex group icon identifies a weighted regular group. A warning replaces
+either icon when a group is empty or all its weights are zero.
 
-<img src="../media/vertex_group_status.png" alt="Vertex Groups list showing warning icons for groups with zero weights and bone icons for weighted deform groups" width="214">
+<img src="../media/vertex_group_status.png" alt="Vertex Groups list with separate selection icons and a compact group icon indicating deform, regular, or empty and zero-weight groups" width="214">
 
-In **Weight Paint**, list selection selects the matching deform bones. A group
+Click the group name to activate it while keeping the current viewport
+selection. Double-click its name to rename it. This lets you select vertices
+in the viewport, activate the destination group and click **Assign** or
+**Remove**.
+
+Click the selection icon at the left of each row to select its members.
+In **Weight Paint**, the icon selects the matching deform bones. A group
 without a selectable matching deform bone can still be made active for editing
 its weights. In **Edit Mode**, list selection selects the groups' visible
 vertices. When you remove a group from the selection, vertices shared with a
 group that remains selected stay selected.
 
-| Click | Selection |
+| Click on the selection icon | Selection |
 | --- | --- |
 | Click | Replace the selection. |
 | Shift-click | Select a range in the displayed order. |
@@ -58,7 +64,7 @@ group that remains selected stay selected.
 | Alt-click | Remove a group. |
 | Alt+Shift-click | Remove a range. |
 
-The active selected row has a brighter highlight and an outline. **Invert**
+The active row has an outline and selected groups have a filled highlight. **Invert**
 inverts the weights of the selected unlocked groups and follows the usual
 vertex selection and paint-mask rules.
 
