@@ -72,11 +72,10 @@ class Curves : Overlay {
         sub.state_set(DRW_STATE_WRITE_COLOR | DRW_STATE_DEPTH_LESS_EQUAL | DRW_STATE_BLEND_ALPHA |
                           DRW_STATE_WRITE_DEPTH,
                       state.clipping_plane_count);
-        sub.shader_set(res.shaders->curve_edit_line.get());
+        sub.shader_set(res.shaders->sculpt_curves_cage.get());
         res.bind_hair_curves_theme(sub);
         sub.push_constant("opacity", 1.0f);
         sub.push_constant("depth_bias", 0.0f);
-        sub.push_constant("skip_unselected", false);
         edit_curves_lines_ = &sub;
       }
     }

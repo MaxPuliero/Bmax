@@ -464,7 +464,7 @@ class ShaderModule {
   StaticShader background_fill = {"overlay_background"};
   StaticShader background_clip_bound = {"overlay_clipbound"};
   StaticShader curve_edit_points = shader_clippable("overlay_edit_curves_point");
-  StaticShader curve_edit_line = shader_clippable("overlay_sculpt_curves_cage");
+  StaticShader curve_edit_line = shader_clippable("overlay_edit_particle_strand");
   StaticShader curve_edit_handles = shader_clippable("overlay_edit_curves_handle");
   StaticShader facing = shader_clippable("overlay_facing");
   StaticShader grid = {"overlay_grid_next"};
@@ -722,6 +722,7 @@ struct Resources : public select::SelectMap {
     shaders->background_fill.ensure_compile_async();
     shaders->curve_edit_handles.ensure_compile_async();
     shaders->curve_edit_line.ensure_compile_async();
+    shaders->sculpt_curves_cage.ensure_compile_async();
     shaders->curve_edit_points.ensure_compile_async();
     shaders->depth_curves.ensure_compile_async();
     shaders->depth_grease_pencil.ensure_compile_async();

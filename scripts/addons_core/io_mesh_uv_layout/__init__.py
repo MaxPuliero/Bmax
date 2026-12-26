@@ -9,7 +9,7 @@ bl_info = {
     "author": "Blender Foundation",
     "version": (1, 2, 0),
     "blender": (3, 0, 0),
-    "location": "UV Editor > UV > Export UV Layout",
+    "location": "UV Editor > UV or Image Editor > Image > Export UV Layout",
     "description": "Export the UV layout as a 2D graphic",
     "warning": "",
     "doc_url": "{BLENDER_MANUAL_URL}/addons/import_export/mesh_uv_layout.html",
@@ -288,14 +288,27 @@ def menu_func(self, context):
     self.layout.operator(ExportUVLayout.bl_idname)
 
 
+def image_menu_func(self, context):
+    if context.space_data.show_uvedit or not ExportUVLayout.poll(context):
+        return
+
+    self.layout.separator()
+    props = self.layout.operator(ExportUVLayout.bl_idname)
+    if context.active_object.mode != 'EDIT':
+        # Face selection may be empty or left over from a previous Edit Mode session.
+        props.export_all = True
+
+
 def register():
     bpy.utils.register_class(ExportUVLayout)
     bpy.types.IMAGE_MT_uvs.append(menu_func)
+    bpy.types.IMAGE_MT_image.append(image_menu_func)
 
 
 def unregister():
     bpy.utils.unregister_class(ExportUVLayout)
     bpy.types.IMAGE_MT_uvs.remove(menu_func)
+    bpy.types.IMAGE_MT_image.remove(image_menu_func)
 
 
 if __name__ == "__main__":

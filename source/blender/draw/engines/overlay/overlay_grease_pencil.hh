@@ -77,6 +77,7 @@ class GreasePencil : Overlay {
 
     show_handles_ = show_points_ = show_lines_ = show_weight_ = false;
 
+    skip_unselected_ = false;
     switch (state.object_mode) {
       case OB_MODE_PAINT_GREASE_PENCIL:
         /* In Draw Mode, show selected strokes when a selection tool is active. */

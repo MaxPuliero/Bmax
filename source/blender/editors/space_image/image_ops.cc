@@ -685,6 +685,12 @@ static wmOperatorStatus image_view_zoom_invoke(bContext *C, wmOperator *op, cons
   return OPERATOR_RUNNING_MODAL;
 }
 
+/* Keep the existing zoom-in response. Equal drags in opposite directions cancel out. */
+static float image_zoom_drag_factor(const float step)
+{
+  return step < 0.0f ? 1.0f / (1.0f - step) : 1.0f + step;
+}
+
 static void image_zoom_apply(ViewZoomData *vpd,
                              wmOperator *op,
                              const int x,
@@ -723,14 +729,13 @@ static void image_zoom_apply(ViewZoomData *vpd,
   if (viewzoom == USER_ZOOM_CONTINUE) {
     double time = BLI_time_now_seconds();
     float time_step = float(time - vpd->timer_lastdraw);
-    float zfac;
-    zfac = 1.0f + ((delta / 20.0f) * time_step);
+    const float zfac = image_zoom_drag_factor((delta / 20.0f) * time_step);
     vpd->timer_lastdraw = time;
     /* this is the final zoom, but instead make it into a factor */
     factor = (vpd->sima->zoom * zfac) / vpd->zoom;
   }
   else {
-    factor = 1.0f + delta / 300.0f;
+    factor = image_zoom_drag_factor(delta / 300.0f);
   }
 
   float zoom = vpd->zoom * factor;
