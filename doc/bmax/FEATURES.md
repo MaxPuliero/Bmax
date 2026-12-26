@@ -1,5 +1,13 @@
 # Bmax feature inventory
 
+Implementation [0c0f9edd00ce](https://github.com/MaxPuliero/Bmax/commit/0c0f9edd00ce64a42dbc3d97557dd7deef994396). The executable reports the pre-commit base `f56c93dd3e10` with local changes.
+
+## UV zoom and layout export
+
+Ctrl + middle mouse drag keeps the existing zoom-in speed. Zooming out uses the reciprocal factor for the same drag distance, including each time step in Continuous mode. Mouse wheel and trackpad gestures are unchanged.
+
+With a mesh and an active UV map, choose **Image > Export UV Layout** when the UV menu is hidden. Outside Edit Mode, **All UVs** starts enabled so a previous face selection does not limit the export. In UV Edit Mode, **UV > Export UV Layout** keeps its existing behavior. Verified in the local 5.2.6 LTS Release build. The Desktop and public packages are unchanged.
+
 ## Blender 5.2.6 LTS synchronization (2026-12-18)
 
 The production delta from upstream v5.2.5 to v5.2.6 was applied on the local branch codex/bmax-5.2.6. The Outliner, Sculpt masks and Vertex Groups improvements from 5.3 are ported to the 5.2 edit-mesh and UI APIs. See the Windows build record for compilation status.

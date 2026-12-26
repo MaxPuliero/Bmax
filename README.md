@@ -4,8 +4,11 @@ Bmax is a custom Blender 5.2.6 LTS build with tools for sculpting, rigging, UV e
 
 [**Download for Windows**](https://maxpuliero.gumroad.com/l/bmax) · [**Artist guide**](doc/bmax/manual/README.md) · [**What's new**](doc/bmax/manual/whats-new.md)
 
+The December 26 changes are in the source and local Windows build. The Gumroad download has not yet been updated.
+
 ## Make room for your workflow
 
+- **UV and Image Editors** — Zoom evenly with Ctrl + middle mouse drag and [export a UV layout](doc/bmax/manual/uv.md#export-a-uv-layout) without leaving Texture Paint.
 - **Outliner:** distinguish selected objects from their collections and spot visibility, selection and view layer restrictions inside collapsed hierarchies.
 - **Vertex Groups:** find deform groups first in Object Data Properties, spot empty or zero-weight groups, activate groups without changing the viewport selection, and use the left-hand selection icon to select multiple groups and invert their weights in Weight Paint and Edit Mode. [Vertex group controls](doc/bmax/FEATURES.md#vertex-group-selection-and-weight-inversion)
 - **Sculpt masks:** extract or slice masks to new objects while keeping material assignments, flat or smooth shading and object scale.

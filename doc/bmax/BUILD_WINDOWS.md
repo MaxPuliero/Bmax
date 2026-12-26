@@ -1,5 +1,38 @@
 # Building Bmax on Windows
 
+## Bmax 5.2.6 LTS local GPU build (2026-12-26)
+
+Implementation [0c0f9edd00ce](https://github.com/MaxPuliero/Bmax/commit/0c0f9edd00ce64a42dbc3d97557dd7deef994396). The executable reports the pre-commit base `f56c93dd3e10` with local changes.
+Release INSTALL succeeded with the working tree changes.
+The installed executable at D:/blender_build/bmax5.2.3/bin/blender.exe matches
+bin/Release/blender.exe. SHA-256 is `20A26327BF98FAE1A2B41CD83EF368FA8801D6841A142EDF85B2A5F4039CB343`.
+The Desktop and public packages were left unchanged.
+
+Use the CUDA 12.8.1, OptiX 9.0.0 and HIP 7.1.1 configuration below.
+Before invoking CMake in each iteration, point the process at its own SDKs.
+This avoids using the machine-wide HIP 6.4 installation.
+
+```powershell
+$env:HIP_PATH = "$build/toolchains/hip-7.1.1".Replace('/', '\')
+$env:HIP_PATH_64 = $env:HIP_PATH
+$env:HIP_PLATFORM = 'amd'
+$env:CUDA_PATH = "$build/toolchains/cuda-12.8.1"
+$env:PATH = "$env:HIP_PATH/bin;$env:CUDA_PATH/bin;$env:PATH"
+```
+
+If MSBuild drops empty Git environment values and reports a missing
+`GIT_CONFIG_VALUE_0`, run the local INSTALL step in a dedicated process
+with `$env:GIT_CONFIG_COUNT = '0'`. Keep the normal Git environment for fetching
+dependencies. No global settings or tracking changes are needed.
+
+Installed kernels (8 CUDA, 9 OptiX and 18 HIP) matched their build outputs by SHA-256.
+A 64×64 three-sample Cycles render used only the Radeon 8060S via HIP.
+CUDA and OptiX had no NVIDIA device available for a render test.
+Simulated Ctrl + middle mouse drags returned from 100% to 150% and back to 100%
+in both editors. SVG export passed in Object, Sculpt, Vertex Paint, Weight Paint,
+Texture Paint and Edit modes. Mesh Holes labels and tooltips were checked in the
+installed Japanese, Italian, French and Spanish catalogs.
+
 ## Vertex group activation and compact icons (2026-12-18)
 
 Release INSTALL succeeded for Bmax 5.2.6 LTS using the existing Windows build
