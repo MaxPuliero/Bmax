@@ -1,5 +1,38 @@
 # Building Bmax on Windows
 
+## Bmax 5.3.1 local GPU build (2026-12-26)
+
+Implementation [035f614a9c4f](https://github.com/MaxPuliero/Bmax/commit/035f614a9c4f6efb9f7ccb75b94203bb4b1c5f04). The executable reports the pre-commit base `dfb49be7d2b3` with local changes.
+Release INSTALL succeeded with the working tree changes.
+The installed executable at D:/blender_build/Bmax5.3/bin/blender.exe matches
+bin/Release/blender.exe. SHA-256 is `2625AEC9AB0950B90E16A5AA5AA5C1E4E8A81D40DEB0ACC051FD483B067B9887`.
+The Desktop and public packages were left unchanged.
+
+Use the CUDA 12.8.1, OptiX 9.0.0 and HIP 7.1.1 configuration below.
+Before invoking CMake in each iteration, point the process at its own SDKs.
+This avoids using the machine-wide HIP 6.4 installation.
+
+```powershell
+$env:HIP_PATH = "$build/toolchains/hip-7.1.1".Replace('/', '\')
+$env:HIP_PATH_64 = $env:HIP_PATH
+$env:HIP_PLATFORM = 'amd'
+$env:CUDA_PATH = "$build/toolchains/cuda-12.8.1"
+$env:PATH = "$env:HIP_PATH/bin;$env:CUDA_PATH/bin;$env:PATH"
+```
+
+If MSBuild drops empty Git environment values and reports a missing
+`GIT_CONFIG_VALUE_0`, run the local INSTALL step in a dedicated process
+with `$env:GIT_CONFIG_COUNT = '0'`. Keep the normal Git environment for fetching
+dependencies. No global settings or tracking changes are needed.
+
+Installed kernels (8 CUDA, 11 OptiX and 19 HIP) matched their build outputs by SHA-256.
+A 64×64 three-sample Cycles render used only the Radeon 8060S via HIP.
+CUDA and OptiX had no NVIDIA device available for a render test.
+Simulated Ctrl + middle mouse drags returned from 100% to 150% and back to 100%
+in both editors. SVG export passed in Object, Sculpt, Vertex Paint, Weight Paint,
+Texture Paint and Edit modes. Mesh Holes labels and tooltips were checked in the
+installed Japanese, Italian, French and Spanish catalogs. Grease Pencil Lasso in Draw Mode selected one of two strokes and highlighted only that stroke on both OpenGL and Vulkan.
+
 ## Vertex group activation and compact icons (2026-12-18)
 
 Release INSTALL succeeded for Bmax 5.3.1 using the existing Windows build

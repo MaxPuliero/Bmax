@@ -1,5 +1,17 @@
 # Bmax feature inventory
 
+Implementation [035f614a9c4f](https://github.com/MaxPuliero/Bmax/commit/035f614a9c4f6efb9f7ccb75b94203bb4b1c5f04). The executable reports the pre-commit base `dfb49be7d2b3` with local changes.
+
+## UV zoom and layout export
+
+Ctrl + middle mouse drag keeps the existing zoom-in speed. Zooming out uses the reciprocal factor for the same drag distance, including each time step in Continuous mode. Mouse wheel and trackpad gestures are unchanged.
+
+With a mesh and an active UV map, choose **Image > Export UV Layout** when the UV menu is hidden. Outside Edit Mode, **All UVs** starts enabled so a previous face selection does not limit the export. In UV Edit Mode, **UV > Export UV Layout** keeps its existing behavior. Verified in the local 5.3.1 Release build. The Desktop and public packages are unchanged.
+
+## Grease Pencil selection
+
+In Draw Mode, selection tools highlight only the selected strokes. Switching to Edit Mode restores the usual visibility of unselected lines. Grease Pencil uses Blender’s stroke shader again, while Hair Curves keeps its own width and color controls. Verified in the local 5.3.1 Release build on OpenGL and Vulkan.
+
 ## Vertex group categories and weight warnings
 
 Object Data Properties displays deform groups first, followed by regular groups

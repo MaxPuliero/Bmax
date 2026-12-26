@@ -2,6 +2,18 @@
 
 [Artist guide](README.md) · [What's new](whats-new.md)
 
+## Zoom with the middle mouse button
+
+Hold **Ctrl** and drag with the **middle mouse button** in either the UV Editor or the Image Editor. Zooming in keeps its previous speed. To return from 150% to 100%, start a new drag of the same distance in the opposite direction. In Continuous mode, match the distance and duration. Wheel and trackpad gestures are unchanged.
+
+## Export a UV layout
+
+1. Make a mesh with a UV map active.
+2. In the UV Editor or Image Editor, choose **UV > Export UV Layout**. When the UV menu is hidden, choose **Image > Export UV Layout** instead.
+3. Choose the file format and size, then export. Outside Edit Mode, **All UVs** starts enabled so the last face selection does not limit the layout.
+
+To export just a few faces, select them in Edit Mode and leave **All UVs** off.
+
 ## Inspect your UV layout
 
 Open the **UV Editor > Overlays** popover and use the **Geometry** controls.

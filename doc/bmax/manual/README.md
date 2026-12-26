@@ -9,7 +9,7 @@ Bmax adds tools for sculpting, rigging, UV inspection and everyday scene work to
 | I want to… | Start here |
 | --- | --- |
 | Sculpt with layers, paint Multires or control brush depth | [Sculpting and painting](sculpt.md) |
-| Inspect UV shells, find overlaps or work with pins | [UV editing](uv.md) |
+| Zoom, export a UV layout, inspect shells or work with pins | [UV editing](uv.md) |
 | Make bones easier to read and align | [Rigging](rigging.md) |
 | Select and invert vertex groups or spot zero weights | [Vertex Groups](rigging.md#work-with-vertex-groups) |
 | Read selection and restriction indicators in the Outliner | [Outliner](interface.md#read-selections-more-easily) |

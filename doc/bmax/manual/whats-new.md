@@ -4,6 +4,14 @@
 
 These are the latest improvements in Bmax development. They are planned for the next public Windows package; check the download's release notes before expecting them in your installed version.
 
+## December 26, 2026 — UV zoom and layout export
+
+Ctrl + middle mouse drag now zooms out more gently in the UV and Image Editors. You can also [export a UV layout](uv.md#export-a-uv-layout) from the Image menu when the UV menu is hidden, including while painting textures.
+
+### Grease Pencil in Draw Mode
+
+Choose the Lasso and draw around a stroke. The selected stroke shows its highlight again while the others keep their original appearance.
+
 ## December 17, 2026 — Outliner, Sculpt masks and vertex groups
 
 - The Outliner distinguishes selected objects from their collections and dims collection restriction icons when a restriction applies inside. [Outliner indicators](interface.md#read-selections-more-easily)
